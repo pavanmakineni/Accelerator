@@ -18,7 +18,8 @@ check, best-so-far code, cross-task lessons.
 ## Rules
 - **Never read, grep or print `eval/check/` or `_private/`**, and never put them in agent prompts. Only
   `harness/score.py --suite check` may use them. The agent sees only `spec.md` and `tests_visible.py`.
-- Claude drafts each step, you review and edit `generate`/`evaluate`/`reflect` logic (learning goal): explain, review and suggest; fill in
+- Claude drafts each step, you review and edit
+ `generate`/`evaluate`/`reflect` logic (learning goal): explain, review and suggest; fill in
   those TODOs only when explicitly asked.
 - Make small, incremental changes. After each change, run the smoke test, then one task (see Commands).
 - Don't change the starter's public interfaces unless the challenge requires it: `run_tests()` signature and
