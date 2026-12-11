@@ -1,0 +1,5 @@
+# RuleSmith agent dependencies (the harness and generated solutions use the standard library only)
+# Install: pip install -r requirements.txt
+openai            # LLM calls in starter/oneshot.py (ask_llm)
+langgraph         # Reflexion graph in starter/reflexion_graph.py
+langchain-openai  # listed in the README setup; optional if you only use the openai client

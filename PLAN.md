@@ -1,0 +1,112 @@
+# RuleSmith: implementation plan
+
+Week-1 project (due Sun 13 Dec 2026): turn `starter/reflexion_graph.py` into a working Reflexion agent and prove it
+beats one-shot. Mentor baselines (gpt-4o-mini, check suite): one-shot 15/20, visible-only Reflexion 15, naive
+self-tests 17. To beat 17 (averaged over 3 runs) we need self-written tests with a trust filter.
+
+**Decisions:** `gpt-4o-mini` everywhere · pair mode (Claude drafts one task at a time, user reviews/edits) ·
+scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`reflexion_graph.py` + new `selftests.py`).
+
+## Ground rules (every task)
+- Never read `eval/check/`; prompts stay generic. Only `harness/score.py` touches it.
+- Only add to public interfaces (`run_tests`, `TASKS`, `ask_llm`, `extract_code`, `State` keys, node names,
+  `runs/` paths). Don't edit `harness/` or `tasks/`.
+- Done means: `python -m compileall -q harness starter tests` and `python -m unittest discover tests` pass, and
+  `python starter/reflexion_graph.py RS-01` still runs end to end.
+- Offline tests use a **fake LLM**: patch `starter.reflexion_graph.ask_llm` (nodes look it up as a module global)
+  and set `OPENAI_API_KEY=test` before import. No API cost, deterministic.
+
+## Tasks
+
+- [ ] **Task 1: Environment + smoke check**
+  - Goal: deps installed, starter imports, graph compiles.
+  - Files: none (CLAUDE.md: switch the "user writes nodes" rule to pair mode).
+  - Verify: `pip install -r requirements.txt` (python3.12 venv if 3.14 fails); compileall; smoke test
+    `python -c "from starter.reflexion_graph import build_graph; build_graph()"`.
+
+- [ ] **Task 2: One-shot baseline (no code)**
+  - Goal: honest baseline numbers before touching the agent.
+  - Files: `runs/oneshot/`, `runs/oneshot_{1,2,3}/` (copies + `score_check.json`).
+  - Verify: 3 × (`python starter/oneshot.py` → copy → `python harness/score.py runs/oneshot_N --suite check`);
+    record the average solved (expect roughly 11–15/20).
+
+- [ ] **Task 3: Offline test scaffold**
+  - Goal: a test that runs the current skeleton graph with a fake LLM, as a safety net for later tasks.
+  - Files: new `tests/__init__.py`, `tests/test_graph.py`; CLAUDE.md commands (`python -m unittest discover tests`).
+  - Verify: test asserts `solve("RS-01")` returns 1 attempt with the expected trace keys.
+
+- [ ] **Task 4: Cost guard part 1: usage counter**
+  - Goal: count calls and tokens for every LLM call.
+  - Files: `starter/oneshot.py` (module-level `USAGE` dict, `ask_llm` adds `resp.usage`; signature unchanged);
+    new `tests/test_usage.py` (stub `client.chat.completions.create`).
+  - Verify: unit test sees calls/tokens increment; real `python starter/oneshot.py RS-01` reports usage.
+
+- [ ] **Task 5: Stop rule + call budget**
+  - Goal: `should_continue` returns "done" on all-pass, `len(attempts) >= MAX_ATTEMPTS` (4), or per-task calls
+    ≥ `MAX_CALLS_PER_TASK`; else "reflect".
+  - Files: `starter/reflexion_graph.py`; `tests/test_graph.py`.
+  - Verify: always-wrong fake code → exactly MAX_ATTEMPTS attempts; correct code → 1 attempt; tiny budget → stops early.
+
+- [ ] **Task 6: Reflect node**
+  - Goal: a 2–4 sentence lesson naming the numbered rule broken and the fix, from spec + code + failures/`error`.
+  - Files: `starter/reflexion_graph.py`; tests.
+  - Verify: fake LLM captures the prompt (contains spec, code, failure message); lesson appended to `lessons`.
+    Manual: `python starter/reflexion_graph.py RS-01` shows a sensible lesson in the trace.
+
+- [ ] **Task 7: Generate uses memory**
+  - Goal: attempt 2+ prompt includes all numbered lessons, the previous code and the last failures.
+  - Files: `starter/reflexion_graph.py`; tests.
+  - Verify: fake LLM captures the attempt-2 prompt (contains lesson 1 and previous code). Manual: run RS-01, RS-09,
+    RS-11 and read the traces.
+
+- [ ] **Task 8: Traces + per-task usage**
+  - Goal: each attempt records its lesson; each trace records calls/tokens for the task.
+  - Files: `starter/reflexion_graph.py` (`solve` / `__main__`); tests.
+  - Verify: trace JSON has `attempts[*].lesson` and `usage.{calls,prompt_tokens,completion_tokens}`.
+
+- [ ] **Task 9: Checkpoint: basic Reflexion measured (no code)**
+  - Goal: must-haves complete and measured.
+  - Files: `runs/reflexion_basic_{1,2,3}/`.
+  - Verify: 3 full runs scored on check; compare with Task 2. Commit.
+
+- [ ] **Task 10: Best-so-far**
+  - Goal: never end on worse code than an earlier attempt.
+  - Files: `starter/reflexion_graph.py` (state key `best`, updated in `evaluate`; `__main__` writes `best["code"]`); tests.
+  - Verify: fake sequence (2/3, then 1/3) → output is attempt 1's code.
+
+- [ ] **Task 11: Self-test runner**
+  - Goal: run arbitrary `CASES` against code with the same sandbox and report shape as `run_tests`.
+  - Files: new `starter/selftests.py` → `run_cases(task_id, code, cases)` (temp `cases.py`, subprocess
+    `harness/_child.py`, `TASKS[id]["func"]`, 10 s timeout); new `tests/test_selftests.py`.
+  - Verify: hand-written cases against a hand-written RS-01 fixture → expected pass/fail counts; infinite loop →
+    timeout error, not a crash.
+
+- [ ] **Task 12: Write tests + trust filter**
+  - Goal: model proposes ~6 edge-case tests from the spec; keep only those an independent recompute agrees with.
+  - Files: `starter/selftests.py` (`write_tests(spec, visible_cases)`, `recompute_expected(spec, args)`,
+    `trusted(cases)`); tests.
+  - Verify: fake LLM: agreeing expected → kept; disagreeing → dropped; malformed args → dropped.
+    Manual: print trusted tests for RS-01 and sanity-check them against the spec.
+
+- [ ] **Task 13: Wire self-tests into the graph**
+  - Goal: entry `write_tests` → `generate`; `evaluate` runs visible (ground truth) + trusted self-tests with failures
+    tagged by `source`; `SELFTEST=0|1` env switch (0 = exactly the Task 9 behaviour).
+  - Files: `starter/reflexion_graph.py` (state key `self_tests`); tests.
+  - Verify: Task 5–10 tests still pass with `SELFTEST=0`; fake run with `SELFTEST=1` shows self-test failures.
+
+- [ ] **Task 14: Distrust wrong self-tests**
+  - Goal: `reflect` treats visible failures as truth; for failing self-tests it decides whether the test contradicts
+    the spec and appends those names to `distrusted`, which `evaluate` then skips.
+  - Files: `starter/reflexion_graph.py`; tests.
+  - Verify: fake reflect flags a test → next evaluate excludes it; manual run on 3 tasks.
+
+- [ ] **Task 15: Tune + measure + summarize**
+  - Goal: justify `MAX_ATTEMPTS` from data; final numbers.
+  - Files: new `starter/summarize.py` (average solved, attempts, calls, tokens from score files + traces);
+    `runs/reflexion_selftest_{1,2,3}/`; canonical `runs/reflexion/` = run 1 of the chosen variant (not cherry-picked).
+  - Verify: `python starter/summarize.py` prints the results table; self-test average vs 17/20.
+
+- [ ] **Task 16: Submission**
+  - Goal: all deliverables.
+  - Files: `README.md` (setup, one command per approach, demo link), `submission/REPORT.md`, `submission/traces/` (3).
+  - Verify: fresh clone + README commands run end to end; `docs/SUBMISSION.md` checklist ticked.
