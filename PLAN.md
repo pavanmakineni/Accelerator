@@ -18,7 +18,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
 
 ## Tasks
 
-- [ ] **Task 1: Environment + smoke check**
+- [x] **Task 1: Environment + smoke check**
+  - Done (13 Dec): `.venv` on Python 3.14.4 with pinned `requirements.txt` (+ `python-dotenv`); `starter/oneshot.py` now loads `OPENAI_API_KEY` from `.env`; CLAUDE.md switched to pair mode; compile + smoke test pass.
   - Goal: deps installed, starter imports, graph compiles.
   - Files: none (CLAUDE.md: switch the "user writes nodes" rule to pair mode).
   - Verify: `pip install -r requirements.txt` (python3.12 venv if 3.14 fails); compileall; smoke test

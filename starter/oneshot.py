@@ -8,7 +8,10 @@ import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from harness.runner import TASKS
+from dotenv import load_dotenv
 from openai import OpenAI
+
+load_dotenv(os.path.join(ROOT, ".env"))   # OPENAI_API_KEY from .env; an exported variable still wins
 
 MODEL = os.environ.get("MODEL", "gpt-4o-mini")
 client = OpenAI()   # reads OPENAI_API_KEY

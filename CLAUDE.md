@@ -18,9 +18,8 @@ check, best-so-far code, cross-task lessons.
 ## Rules
 - **Never read, grep or print `eval/check/` or `_private/`**, and never put them in agent prompts. Only
   `harness/score.py --suite check` may use them. The agent sees only `spec.md` and `tests_visible.py`.
-- Claude drafts each step, you review and edit
- `generate`/`evaluate`/`reflect` logic (learning goal): explain, review and suggest; fill in
-  those TODOs only when explicitly asked.
+- Pair mode (learning goal): Claude drafts one PLAN.md task at a time, including the `generate`/`evaluate`/`reflect`
+  logic, explains it, and stops; the user reviews and edits before the next task starts.
 - Make small, incremental changes. After each change, run the smoke test, then one task (see Commands).
 - Don't change the starter's public interfaces unless the challenge requires it: `run_tests()` signature and
   report shape, `TASKS`, `ask_llm`, `extract_code`, `State` keys, node names, output paths in `runs/`.
@@ -29,12 +28,12 @@ check, best-so-far code, cross-task lessons.
 - Generated solutions: Python 3.9+, standard library only.
 
 ## Commands
-Run from the repo root. There is no requirements file, linter or pytest suite in this repo.
+Run from the repo root. Dependencies are pinned in `requirements.txt`; there is no linter or pytest suite.
 ```bash
 # install
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export OPENAI_API_KEY=...            # required, even at import time; .env is NOT loaded (it holds only a GitHub token)
+# OPENAI_API_KEY=... in .env (gitignored), loaded by starter/oneshot.py via python-dotenv; required even at import time
 
 # lint (no linter configured: stdlib syntax check)
 python -m compileall -q harness starter
