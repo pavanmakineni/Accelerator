@@ -84,7 +84,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `starter/reflexion_graph.py` (state key `best`, updated in `evaluate`; `__main__` writes `best["code"]`); tests.
   - Verify: fake sequence (2/3, then 1/3) → output is attempt 1's code.
 
-- [ ] **Task 11: Self-test runner**
+- [x] **Task 11: Self-test runner**
+  - Done (13 Dec): `starter/selftests.py` `run_cases(task_id, code, cases, timeout=10)` writes a temp `cases.py`, runs the unchanged `harness/_child.py` like `run_tests` and returns its report shape (`suite: "self"` + `skipped`); `valid_case()` AST-checks args/expect (sandbox names only, nothing executed) so one bad case can't crash the batch; 13 tests in `tests/test_selftests.py`.
   - Goal: run arbitrary `CASES` against code with the same sandbox and report shape as `run_tests`.
   - Files: new `starter/selftests.py` → `run_cases(task_id, code, cases)` (temp `cases.py`, subprocess
     `harness/_child.py`, `TASKS[id]["func"]`, 10 s timeout); new `tests/test_selftests.py`.

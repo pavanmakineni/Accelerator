@@ -65,6 +65,7 @@ starter/reflexion_graph.py: solve(task_id) ─> build_graph():
                                  └─"reflect"─> reflect ─> generate
     ──> runs/reflexion/RS-xx.py + traces/RS-xx.json
 harness/score.py: score(folder, suite) ─> run_tests() per task ─> <folder>/score_<suite>.json
+starter/selftests.py: run_cases(task_id, code, cases) ─> same sandbox (_child.py) for agent-written CASES
 ```
 - `tasks/<id>_<name>/`: `spec.md` (numbered rules + 3 examples), `stub.py`, `tests_visible.py`.
 - `run_tests` returns `{task_id, suite, passed, total, all_passed, error, failures: [{name, call, message}]}`.
