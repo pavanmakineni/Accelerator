@@ -71,6 +71,7 @@ starter/selftests.py: run_cases(task_id, code, cases) ─> same sandbox (_child.
 - `tasks/<id>_<name>/`: `spec.md` (numbered rules + 3 examples), `stub.py`, `tests_visible.py`.
 - `run_tests` returns `{task_id, suite, passed, total, all_passed, error, failures: [{name, call, message}]}`.
 - `State`: `code`, `test_report` are replaced each step; `lessons`, `attempts` append via `operator.add`.
+- Beginner guide to the graph, state fields, self-tests and trace format: `docs/ARCHITECTURE.md` (local, gitignored).
 
 ## Conventions
 - **Style:** short modules with a docstring showing usage; compact code; stdlib first. Paths built from
