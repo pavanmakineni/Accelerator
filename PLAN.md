@@ -121,7 +121,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
     `runs/reflexion_selftest_{1,2,3}/`; canonical `runs/reflexion/` = run 1 of the chosen variant (not cherry-picked).
   - Verify: `python starter/summarize.py` prints the results table; self-test average vs 17/20.
 
-- [ ] **Task 16: Submission**
+- [x] **Task 16: Submission**
+  - Done (13 Dec): `README.md` rewritten (setup, one command per approach, scoring, summarize, tests, demo-link placeholder); `submission/REPORT.md` (graph, results, 5 lessons copied verbatim and checked against traces, 3 failing tasks, what did not help, incl. a `DISTRUST:` parsing bug found while writing it); `submission/traces/` = unedited RS-11/RS-16/RS-13 from `runs/reflexion/`; fresh clone + every README command ran end to end; demo video still to record.
   - Goal: all deliverables.
   - Files: `README.md` (setup, one command per approach, demo link), `submission/REPORT.md`, `submission/traces/` (3).
   - Verify: fresh clone + README commands run end to end; `docs/SUBMISSION.md` checklist ticked.

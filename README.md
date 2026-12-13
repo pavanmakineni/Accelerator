@@ -1,105 +1,72 @@
-<div align="center">
+# RuleSmith (`P1B-RULESMITH`)
 
-# RuleSmith
+A **Reflexion agent** in LangGraph that turns plain-English banking rules into Python. For each of the 20 tasks
+in `tasks/` it writes the function, runs the visible tests, writes a short lesson about what went wrong, and
+retries with every lesson in the prompt. It's measured against asking the same model once (`gpt-4o-mini`).
 
-### Project 1B &nbsp;·&nbsp; `P1B-RULESMITH`
+**Result (check suite, average of 3 runs): one-shot 13.7/20 → Reflexion 15.3/20.**
+Full results, lessons and failures: [`submission/REPORT.md`](submission/REPORT.md).
 
-**Build an agent that learns from its own mistakes, and prove it with numbers.**
+**Demo video (5 min):** _link to be added_
 
-![Project](https://img.shields.io/badge/project-P1B--RULESMITH-FF5B1F?style=for-the-badge)
-![Domain](https://img.shields.io/badge/domain-banking%20business%20rules-111111?style=for-the-badge)
-![Pattern](https://img.shields.io/badge/pattern-Reflexion-1f6feb?style=for-the-badge)
+Course material: [Problem statement](PROBLEM_STATEMENT.md) · [Learning path](docs/LEARNING_PATH.md)
 
-[Problem Statement](PROBLEM_STATEMENT.md) &nbsp;|&nbsp; [Learning Path](docs/LEARNING_PATH.md) &nbsp;|&nbsp; [What to Submit](docs/SUBMISSION.md) &nbsp;|&nbsp; [Walkthrough Video](https://fnusatvik07.github.io/p1b-rulesmith/video/)
+## Setup
 
-</div>
-
-<br>
-
-## Watch the walkthrough first
-
-<div align="center">
-
-<a href="https://fnusatvik07.github.io/p1b-rulesmith/video/">
-  <img src="video/cover.jpg" alt="Watch the RuleSmith walkthrough video" width="820">
-</a>
-
-**[Play the video in your browser](https://fnusatvik07.github.io/p1b-rulesmith/video/)** &nbsp;(3 minutes) &nbsp;·&nbsp; [Download it](https://github.com/fnusatvik07/p1b-rulesmith/releases/download/v1.0/P1B-RULESMITH_walkthrough.mp4)
-
-</div>
-
-<br>
-
-## The story in 30 seconds
-
-Every bank runs on small business rules. *Waive the foreign fee for Voyager cards, but not at the ATM. Wires after 5 PM New York time go out tomorrow. Never charge more than three overdraft fees in a day.*
-
-Product writes these rules in plain English. Engineers turn them into code. And the bugs hide in the edges: a rounding rule, a time zone, a "day 30 still counts".
-
-An LLM can write this code in seconds. It also gets the edges wrong, confidently. A cheap model, asked once, gets roughly **one rule in three** wrong.
-
-**Your job: build RuleSmith, an agent that writes the code, runs the tests, works out *why* it failed, remembers the lesson, and tries again. Then show how much better it is than asking once.**
-
-<br>
-
-## The pattern: Reflexion
-
-```mermaid
-flowchart LR
-    S["Rule spec"] --> G["Generate<br/>write the function"]
-    G --> E["Evaluate<br/>run the tests"]
-    E -->|all pass| D["Done"]
-    E -->|failures| R["Reflect<br/>why did it fail?<br/>what is the lesson?"]
-    R --> M[("Memory<br/>lessons so far")]
-    M --> G
-```
-
-Plain **reflection** asks an LLM to critique its own answer. **Reflexion** grounds that critique in something real (here: test results), writes the lesson down, and carries the lessons into every next attempt. That is the difference you will build and measure.
-
-<br>
-
-## What is inside this repo
-
-| Folder | What you get |
-|:--|:--|
-| [`tasks/`](tasks) | **20 business rules** (`spec.md`, a function stub, 3 visible tests each). Fees, Reg E deadlines, card masking, IBANs, time zones, interest, rewards. |
-| [`harness/`](harness) | The **test runner** your agent calls (`run_tests`) and the **scorer** (`score.py`). Runs code in a separate process with a time limit. |
-| [`eval/check/`](eval/check) | **Check tests** for your own scoring. Your agent must never see these. |
-| [`starter/`](starter) | A working **one-shot baseline** and a **skeleton Reflexion graph** in LangGraph. |
-
-The mentors also hold a **private test set** for every task. Your final score is on that.
-
-<br>
-
-## Get started in 5 minutes
+Python 3.9+ (tested on 3.14.4).
 
 ```bash
-git clone https://github.com/fnusatvik07/p1b-rulesmith.git
-cd p1b-rulesmith
-python -m venv .venv && source .venv/bin/activate
-pip install openai langgraph langchain-openai
-export OPENAI_API_KEY=...
-
-# 1. look at one task
-cat tasks/RS-01_foreign_transaction_fee/spec.md
-
-# 2. run the one-shot baseline (one LLM call per task)
-python starter/oneshot.py
-
-# 3. score it on the check tests
-python harness/score.py runs/oneshot --suite check
+git clone <this repo> && cd p1b-rulesmith
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+echo 'OPENAI_API_KEY=sk-...' > .env        # gitignored; read by starter/oneshot.py
 ```
 
-Then open [`starter/reflexion_graph.py`](starter/reflexion_graph.py) and fill in the TODOs.
+Optional settings (environment variables): `MODEL` (default `gpt-4o-mini`), `MAX_ATTEMPTS` (default 4),
+`MAX_CALLS_PER_TASK` (default 12), `SELFTEST` (default 0).
 
-<br>
+## Run each approach
 
-## What you submit
+Each command runs all 20 tasks, or only the task IDs you give it (e.g. `RS-01 RS-09`). They make real API calls
+and **overwrite** their output folder, so copy it first if you want to keep it.
 
-- [ ] Code repository with a README that runs end to end
-- [ ] `runs/oneshot/` and `runs/reflexion/`: one solution file per task
-- [ ] `submission/REPORT.md`: before vs after, and 5 lessons your agent learned
-- [ ] `submission/traces/`: the full attempt log for 3 tasks
-- [ ] Demo video (5 minutes)
+```bash
+# 1. One-shot baseline: 1 call per task                 -> runs/oneshot/RS-xx.py, usage.json
+python starter/oneshot.py
 
-Due **Sunday 6 December 2026**. Details in [What to Submit](docs/SUBMISSION.md).
+# 2. Reflexion (submitted approach): ~2-3 calls per task -> runs/reflexion/RS-xx.py, traces/RS-xx.json, usage.json
+python starter/reflexion_graph.py
+
+# 3. Reflexion + self-written tests (experiment, did not help; see the report)
+SELFTEST=1 python starter/reflexion_graph.py
+```
+
+## Score and summarize
+
+```bash
+python harness/score.py runs/oneshot   --suite check     # -> runs/oneshot/score_check.json
+python harness/score.py runs/reflexion --suite check     # -> runs/reflexion/score_check.json
+python starter/summarize.py                              # results table from runs/<approach>_{1,2,3}/ (no API calls)
+```
+
+The agent only ever sees `spec.md` and the visible tests. `eval/check/` is used only by `harness/score.py`.
+
+## Tests (offline, no API calls)
+
+```bash
+python -m compileall -q harness starter tests
+python -m unittest discover tests        # a fake LLM is patched in; no key needed
+```
+
+## What's where
+
+| Path | Contents |
+|:--|:--|
+| `starter/oneshot.py` | One-shot baseline, plus `ask_llm` (counts calls and tokens) and `extract_code` |
+| `starter/reflexion_graph.py` | The graph: `write_tests → generate → evaluate → reflect → generate …` |
+| `starter/selftests.py` | Self-written tests, trust filter and their sandbox runner (used when `SELFTEST=1`) |
+| `starter/summarize.py` | Builds the results table from the score files and traces |
+| `runs/oneshot/`, `runs/reflexion/` | Submitted solutions (run 1 of each) with `score_check.json` |
+| `runs/<approach>_{1,2,3}/` | The 3 measured runs of each approach |
+| `submission/REPORT.md`, `submission/traces/` | The report and 3 full attempt logs |
+| `harness/`, `tasks/`, `eval/check/` | Course-provided test runner, tasks and check tests (unchanged) |
