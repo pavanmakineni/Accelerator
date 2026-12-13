@@ -28,7 +28,7 @@ check, best-so-far code, cross-task lessons.
 - Generated solutions: Python 3.9+, standard library only.
 
 ## Commands
-Run from the repo root. Dependencies are pinned in `requirements.txt`; there is no linter or pytest suite.
+Run from the repo root. Dependencies are pinned in `requirements.txt`; no linter; tests use stdlib `unittest`.
 ```bash
 # install
 python3 -m venv .venv && source .venv/bin/activate
@@ -36,7 +36,10 @@ pip install -r requirements.txt
 # OPENAI_API_KEY=... in .env (gitignored), loaded by starter/oneshot.py via python-dotenv; required even at import time
 
 # lint (no linter configured: stdlib syntax check)
-python -m compileall -q harness starter
+python -m compileall -q harness starter tests
+
+# unit tests (offline: fake LLM patched over starter.reflexion_graph.ask_llm; no API calls)
+python -m unittest discover tests
 
 # smoke test (graph compiles; no LLM calls)
 python -c "from starter.reflexion_graph import build_graph; build_graph(); print('ok')"

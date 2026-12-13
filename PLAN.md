@@ -25,13 +25,15 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Verify: `pip install -r requirements.txt` (python3.12 venv if 3.14 fails); compileall; smoke test
     `python -c "from starter.reflexion_graph import build_graph; build_graph()"`.
 
-- [ ] **Task 2: One-shot baseline (no code)**
+- [x] **Task 2: One-shot baseline (no code)**
+  - Done (13 Dec): 3 one-shot runs in `runs/oneshot_{1,2,3}/` scored on check 13 / 13 / 15 (avg **13.7/20**) and visible 14 / 12 / 14; `runs/oneshot/` = run 1; RS-09/10/11/16 always fail check (RS-10/11 import `pytz`).
   - Goal: honest baseline numbers before touching the agent.
   - Files: `runs/oneshot/`, `runs/oneshot_{1,2,3}/` (copies + `score_check.json`).
   - Verify: 3 × (`python starter/oneshot.py` → copy → `python harness/score.py runs/oneshot_N --suite check`);
     record the average solved (expect roughly 11–15/20).
 
-- [ ] **Task 3: Offline test scaffold**
+- [x] **Task 3: Offline test scaffold**
+  - Done (13 Dec): `tests/test_graph.py` runs the graph with a fake LLM (8 offline tests: graph nodes, trace shape, 1 attempt on pass, prompt has spec, failures/syntax error reported); command in CLAUDE.md.
   - Goal: a test that runs the current skeleton graph with a fake LLM, as a safety net for later tasks.
   - Files: new `tests/__init__.py`, `tests/test_graph.py`; CLAUDE.md commands (`python -m unittest discover tests`).
   - Verify: test asserts `solve("RS-01")` returns 1 attempt with the expected trace keys.
