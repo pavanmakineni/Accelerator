@@ -5,15 +5,21 @@ RuleSmith is a Reflexion agent built with LangGraph. For each of 20 plain-Englis
 (fees, Reg E deadlines, wire cutoffs, rounding), it writes a Python function, runs the visible tests,
 reflects on failures as a short written lesson, and retries with every lesson in the prompt. Success means
 beating the one-shot baseline (target: more than 17/20 on the check tests, averaged over 3 runs) with the same small
-model (`gpt-4o-mini`). Deliverables are listed in `docs/SUBMISSION.md`, due Sun 13 Dec 2026.
+model (`gpt-4o-mini`). Deliverables are listed in `docs/SUBMISSION.md` (local copy), due Sun 13 Dec 2026.
 
 ## Current Goal
-Implementation plan and progress are tracked in PLAN.md.
+**Status (13 Dec 2026): all 16 PLAN.md tasks done and submitted.** Check suite, average of 3 runs: one-shot 13.7/20,
+basic Reflexion 15.3/20 (the submitted variant, `SELFTEST=0`), Reflexion + self-tests 15.0/20. Details:
+`submission/REPORT.md`. Known gap: `split_distrust` ignores a `DISTRUST:` verdict that isn't on its own line.
 
-Implement the agent reflection challenge described in `PROBLEM_STATEMENT.md` by filling in the TODOs in
-`starter/reflexion_graph.py`: lessons in the `generate` prompt, the `reflect` prompt, the `should_continue` stop rule,
-a justified `MAX_ATTEMPTS` and a cost guard (count LLM calls/tokens). Stretch goals: self-written tests with a trust
-check, best-so-far code, cross-task lessons.
+The challenge (`PROBLEM_STATEMENT.md`, local copy): a Reflexion agent in `starter/reflexion_graph.py` with lessons in
+the `generate` prompt, a `reflect` prompt, a stop rule, a justified `MAX_ATTEMPTS` and a cost guard. Plan and
+per-task notes: `PLAN.md` (local). Any change that affects results needs 3 new runs and an updated report.
+
+`PLAN.md`, `PROBLEM_STATEMENT.md`, `docs/` and `Roadmap - Sandeep.xlsx` are local only (gitignored, not pushed).
+The submission repo is `pavanmakineni/Accelerator` (folder `Projects/p1b-rulesmith/`); `origin` is still the course
+repo, so publish by merging this branch into that folder in a clone of the submission repo
+(`git merge -X subtree=Projects/p1b-rulesmith`), then push there. Never push to `origin`.
 
 ## Rules
 - **Never read, grep or print `eval/check/` or `_private/`**, and never put them in agent prompts. Only
@@ -48,6 +54,7 @@ python -c "from starter.reflexion_graph import build_graph; build_graph(); print
 python starter/oneshot.py [RS-01 ...]          # -> runs/oneshot/RS-xx.py + usage.json (calls/tokens)
 python starter/reflexion_graph.py RS-09        # one task, quick check after a change
 python starter/reflexion_graph.py              # all 20 -> runs/reflexion/RS-xx.py + traces/RS-xx.json
+SELFTEST=1 python starter/reflexion_graph.py   # variant with self-written, trust-filtered tests
 
 # test
 python harness/runner.py RS-01 runs/reflexion/RS-01.py --suite visible   # one file, full JSON report
@@ -55,22 +62,29 @@ python harness/score.py runs/reflexion --suite check                      # all 
 python starter/summarize.py      # results table from runs/<approach>_{1,2,3}/ score files + traces (no LLM calls)
 ```
 Each run overwrites its `runs/` folder: copy it (e.g. `runs/reflexion_1/`) before re-running. Average 3 runs.
+Measured runs: `runs/{oneshot,reflexion_basic,reflexion_selftest}_{1,2,3}/`. `runs/oneshot/` and `runs/reflexion/`
+are the submitted copies of run 1: after any test run, restore them with `git checkout -- runs/reflexion`.
 
 ## Architecture
 ```
 tasks/index.json ──> harness/runner.py: TASKS, run_tests(task_id, code, suite)
                           └─ subprocess: harness/_child.py (loads solution, runs CASES, same() compare)
 starter/oneshot.py: ask_llm(prompt), extract_code(text), main(ids) ──> runs/oneshot/
+starter/oneshot.py also holds USAGE (calls/tokens) and the OpenAI client (60 s timeout); Reflexion reuses them.
 starter/reflexion_graph.py: solve(task_id) ─> build_graph():
-    generate ─> evaluate ─> should_continue ─"done"─> END
-                                 └─"reflect"─> reflect ─> generate
-    ──> runs/reflexion/RS-xx.py + traces/RS-xx.json
+    write_tests ─> generate ─> evaluate ─> should_continue ─"done"─> END
+                                               └─"reflect"─> reflect ─> after_reflect ─"generate"─> generate
+                                                                             └─"done"─> END
+    ──> runs/reflexion/RS-xx.py (best attempt) + traces/RS-xx.json + usage.json
+starter/selftests.py: write_tests, trusted (recompute + calibration), run_cases ─> same sandbox (_child.py)
 harness/score.py: score(folder, suite) ─> run_tests() per task ─> <folder>/score_<suite>.json
-starter/selftests.py: run_cases(task_id, code, cases) ─> same sandbox (_child.py) for agent-written CASES
+starter/summarize.py: score files + traces + usage.json of runs/<approach>_{1,2,3}/ ─> results tables
 ```
 - `tasks/<id>_<name>/`: `spec.md` (numbered rules + 3 examples), `stub.py`, `tests_visible.py`.
 - `run_tests` returns `{task_id, suite, passed, total, all_passed, error, failures: [{name, call, message}]}`.
-- `State`: `code`, `test_report` are replaced each step; `lessons`, `attempts` append via `operator.add`.
+- `State`: `code`, `test_report`, `best`, `self_tests` are replaced; `lessons`, `attempts`, `distrusted` append and
+  `llm_calls` sums via `operator.add`. Stop rule: all pass, `MAX_ATTEMPTS`=4, or `MAX_CALLS_PER_TASK`=12.
+- Line-by-line guide to every file: `docs/CODE_WALKTHROUGH.md` (local, gitignored).
 - Beginner guide to the graph, state fields, self-tests and trace format: `docs/ARCHITECTURE.md` (local, gitignored).
 
 ## Conventions

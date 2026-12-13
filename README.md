@@ -64,6 +64,7 @@ python -m unittest discover tests        # a fake LLM is patched in; no key need
 | `starter/reflexion_graph.py` | The graph: `write_tests → generate → evaluate → reflect → generate …` |
 | `starter/selftests.py` | Self-written tests, trust filter and their sandbox runner (used when `SELFTEST=1`) |
 | `starter/summarize.py` | Builds the results table from the score files and traces |
+| `tests/` | 88 offline tests (fake LLM, no API calls) for the graph, self-tests, usage counter and summary |
 | `runs/oneshot/`, `runs/reflexion/` | Submitted solutions (run 1 of each) with `score_check.json` |
 | `runs/<approach>_{1,2,3}/` | The 3 measured runs of each approach |
 | `submission/REPORT.md`, `submission/traces/` | The report and 3 full attempt logs |
