@@ -1,0 +1,70 @@
+{
+  "task_id": "RS-01",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"-100.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"99.99\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"3.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"150.00\"), \"Voyager\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 6"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"200.00\"), \"Voyager\", True, \"FR\"",
+      "expect": "Decimal(\"5.00\")",
+      "rule": "Rule 5"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_3",
+      "args": "Decimal(\"100.01\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"3.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('3.01')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1873,
+    "completion_tokens": 1875
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Rule 2: If amount is zero or negative, return 0.00\n    if amount <= 0:\n        return Decimal(\"0.00\")\n    \n    # Rule 3: If merchant_country is \"US\", return 0.00\n    if merchant_country.upper() == \"US\":\n        return Decimal(\"0.00\")\n    \n    # Initialize fee\n    fee = Decimal(\"0.00\")\n\n    # Rule 4: Fee for purchases (is_atm is False)\n    if not is_atm:\n        # Rule 6: Voyager tier pays no fee on purchases\n        if card_tier.lower() == \"voyager\":\n            return Decimal(\"0.00\")\n        else:\n            fee = amount * Decimal(\"0.03\")  # 3% of amount\n    else:\n        # Rule 5: ATM withdrawals\n        fee = Decimal(\"3.00\") + (amount * Decimal(\"0.01\"))  # $3.00 + 1% of amount\n    \n    # Round fee to two decimal places, rounding halves up\n    fee = fee.quantize(Decimal(\"0.01\"), rounding=ROUND_UP)\n    \n    return fee\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

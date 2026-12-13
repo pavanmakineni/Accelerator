@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-20",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_2",
+      "args": "Decimal(\"10000\"), \"4.00\", 1, 1",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"10000\"), \"4.00\", 36, 36",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"0.00\"), \"4.00\", 12, 3",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"10000\"), \"4.00\", 1, 0",
+      "expect": "Decimal(\"11.01\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('98.63')\""
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"10000\"), \"4.00\", 36, 35",
+      "expect": "Decimal(\"146.57\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('400.00')\""
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"-10000\"), \"4.00\", 12, 3",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('-197.26')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1887,
+    "completion_tokens": 1885
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef cd_early_withdrawal_penalty(principal: Decimal, annual_rate_percent: str, term_months: int, months_held: int) -> Decimal:\n    if months_held >= term_months:\n        return Decimal(\"0.00\")\n    \n    annual_rate = Decimal(annual_rate_percent)\n    \n    # Determine the number of days for the penalty based on the term\n    if term_months < 12:\n        penalty_days = 90\n    elif 12 <= term_months <= 36:\n        penalty_days = 180\n    else:  # term_months > 36\n        penalty_days = 365\n    \n    # Calculate the penalty\n    penalty = principal * annual_rate / Decimal(\"100\") * Decimal(penalty_days) / Decimal(\"365\")\n    \n    # Round to cents (2 decimal places), rounding up in case of .005 and above\n    penalty = penalty.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    return penalty\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 3,
+      "self_total": 3,
+      "lesson": null
+    }
+  ]
+}

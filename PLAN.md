@@ -114,7 +114,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `starter/reflexion_graph.py`; tests.
   - Verify: fake reflect flags a test → next evaluate excludes it; manual run on 3 tasks.
 
-- [ ] **Task 15: Tune + measure + summarize**
+- [x] **Task 15: Tune + measure + summarize**
+  - Done (13 Dec): `runs/reflexion_selftest_{1,2,3}/` scored on check 15 / 17 / 13 (avg **15.0/20**, below basic 15.3 and the 17 target) at ~2× calls (89.7/run); new `starter/summarize.py` (+4 tests) prints the results table, per-task table and attempt profile; chosen variant = basic Reflexion (higher check avg), so `runs/reflexion/` stays basic run 1 and `SELFTEST` stays 0; `MAX_ATTEMPTS` stays 4 (attempts 2–4 added 14 of 54 visible passes, attempt 4 still added 2); OpenAI client now times out after 60 s (a run had hung ~25 min).
   - Goal: justify `MAX_ATTEMPTS` from data; final numbers.
   - Files: new `starter/summarize.py` (average solved, attempts, calls, tokens from score files + traces);
     `runs/reflexion_selftest_{1,2,3}/`; canonical `runs/reflexion/` = run 1 of the chosen variant (not cherry-picked).

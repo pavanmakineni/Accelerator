@@ -1,0 +1,147 @@
+{
+  "task_id": "RS-05",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "max_attempts",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "date(2026, 11, 26), date(2020, 1, 1), False, False",
+      "expect": "date(2027, 1, 10)",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "date(2026, 11, 25), date(2026, 10, 25), True, False",
+      "expect": "date(2027, 2, 23)",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_4",
+      "args": "date(2026, 11, 25), date(2026, 11, 26), False, True",
+      "expect": "date(2027, 2, 23)",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_5",
+      "args": "date(2026, 11, 25), date(2026, 10, 30), False, False",
+      "expect": "date(2027, 1, 9)",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_6",
+      "args": "date(2026, 11, 25), date(2026, 10, 1), True, True",
+      "expect": "date(2027, 2, 23)",
+      "rule": "Rule 2"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_3",
+      "args": "date(2026, 11, 25), date(2026, 11, 1), False, False",
+      "expect": "date(2027, 1, 9)",
+      "rule": "Rule 1",
+      "reason": "recompute says 'date(2027, 2, 23)'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 4,
+  "usage": {
+    "calls": 9,
+    "prompt_tokens": 9024,
+    "completion_tokens": 3609
+  },
+  "lessons": [
+    "The code broke Rule 2 by incorrectly determining the investigation deadline when the account was not new, and the is_pos and is_foreign parameters were both false. In this case, the calculation led to an incorrect application of the deadline duration, resulting in an erroneous deadline of 90 days instead of the correct 45 days. To fix this, ensure that when calculating the deadline date, the proper duration of 45 or 90 days is applied based strictly on the account status and transaction type, with special attention to the conditions defined in the business rules. DISTRUST: self_5",
+    "The code broke Rule 2, which specifies that the deadline is 90 calendar days if the account is new (0 to 30 days since the first deposit date), a point-of-sale transaction, or foreign. The implementation incorrectly uses a fixed deadline without considering that the code should return 45 days in cases where the account is not new and the transaction is not a point-of-sale or foreign. To fix this, ensure the correct application of the 45 or 90 calendar days based on the rules defined, and then adjust the calculations accordingly. DISTRUST: self_5",
+    "The code broke Rule 2 because it incorrectly adjusts the deadline to account for weekends, without considering that holidays are also included and the deadline should remain constant regardless of such non-working days. The logic for shifting the deadline only by weekends fails to align with the specification that states the deadline does not move if it lands on a weekend or holiday. To correct this, you need to calculate the deadline as the initial date plus the required days without moving it for weekends or holidays; instead, provide the calendar deadlines and then check against a list of holidays only if specified in your context. DISTRUST: self_1, self_5"
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date: date, is_pos: bool, is_foreign: bool) -> date:\n    # Determine if the account is new\n    is_new_account = (first_deposit_date is not None and \n                      0 <= (notice_date - first_deposit_date).days <= 30)\n\n    # Determine the deadline duration based on the rules\n    if is_new_account or is_pos or is_foreign:\n        deadline_days = 90\n    else:\n        deadline_days = 45\n\n    # Calculate the initial deadline date\n    deadline_date = notice_date + timedelta(days=deadline_days)\n\n    # Return the calculated deadline date\n    return deadline_date\n\n# Example usage\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))              # -> date(2027, 2, 23)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_5",
+          "call": "investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False)",
+          "message": "expected datetime.date(2027, 1, 9), got datetime.date(2027, 2, 23)",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 5,
+      "lesson": "The code broke Rule 2 by incorrectly determining the investigation deadline when the account was not new, and the is_pos and is_foreign parameters were both false. In this case, the calculation led to an incorrect application of the deadline duration, resulting in an erroneous deadline of 90 days instead of the correct 45 days. To fix this, ensure that when calculating the deadline date, the proper duration of 45 or 90 days is applied based strictly on the account status and transaction type, with special attention to the conditions defined in the business rules. DISTRUST: self_5"
+    },
+    {
+      "n": 2,
+      "code": "from datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date: date, is_pos: bool, is_foreign: bool) -> date:\n    # Determine if the account is new\n    is_new_account = (first_deposit_date is not None and \n                      0 <= (notice_date - first_deposit_date).days <= 30)\n\n    # Determine the deadline duration based on the rules\n    if is_new_account or is_pos or is_foreign:\n        deadline_days = 90\n    else:\n        deadline_days = 45\n\n    # Calculate the initial deadline date\n    deadline_date = notice_date + timedelta(days=deadline_days)\n\n    # Return the calculated deadline date\n    return deadline_date\n\n# Example usage\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))              # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False))  # -> date(2027, 1, 9)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_5",
+          "call": "investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False)",
+          "message": "expected datetime.date(2027, 1, 9), got datetime.date(2027, 2, 23)",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 5,
+      "lesson": "The code broke Rule 2, which specifies that the deadline is 90 calendar days if the account is new (0 to 30 days since the first deposit date), a point-of-sale transaction, or foreign. The implementation incorrectly uses a fixed deadline without considering that the code should return 45 days in cases where the account is not new and the transaction is not a point-of-sale or foreign. To fix this, ensure the correct application of the 45 or 90 calendar days based on the rules defined, and then adjust the calculations accordingly. DISTRUST: self_5"
+    },
+    {
+      "n": 3,
+      "code": "from datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date: date, is_pos: bool, is_foreign: bool) -> date:\n    # Determine if the account is new\n    is_new_account = (first_deposit_date is not None and \n                      0 <= (notice_date - first_deposit_date).days <= 30)\n\n    # Determine the deadline duration based on the rules\n    if is_new_account or is_pos or is_foreign:\n        deadline_days = 90\n    else:\n        deadline_days = 45\n\n    # Calculate the initial deadline date\n    deadline_date = notice_date + timedelta(days=deadline_days)\n\n    # Ensure the deadline lands on a weekday (not a weekend)\n    # If it lands on Saturday or Sunday, push it to the following Monday\n    if deadline_date.weekday() == 5:  # Saturday\n        deadline_date += timedelta(days=2)\n    elif deadline_date.weekday() == 6:  # Sunday\n        deadline_date += timedelta(days=1)\n\n    return deadline_date\n\n# Example usage\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))              # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False))  # -> date(2027, 1, 9)\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False)",
+          "message": "expected datetime.date(2027, 1, 9), got datetime.date(2027, 1, 11)",
+          "source": "visible"
+        },
+        {
+          "name": "self_1",
+          "call": "investigation_deadline(date(2026, 11, 26), date(2020, 1, 1), False, False)",
+          "message": "expected datetime.date(2027, 1, 10), got datetime.date(2027, 1, 11)",
+          "source": "self"
+        },
+        {
+          "name": "self_5",
+          "call": "investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False)",
+          "message": "expected datetime.date(2027, 1, 9), got datetime.date(2027, 2, 23)",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 3,
+      "self_total": 5,
+      "lesson": "The code broke Rule 2 because it incorrectly adjusts the deadline to account for weekends, without considering that holidays are also included and the deadline should remain constant regardless of such non-working days. The logic for shifting the deadline only by weekends fails to align with the specification that states the deadline does not move if it lands on a weekend or holiday. To correct this, you need to calculate the deadline as the initial date plus the required days without moving it for weekends or holidays; instead, provide the calendar deadlines and then check against a list of holidays only if specified in your context. DISTRUST: self_1, self_5"
+    },
+    {
+      "n": 4,
+      "code": "from datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date: date, is_pos: bool, is_foreign: bool) -> date:\n    # Determine if the account is new\n    is_new_account = (first_deposit_date is not None and \n                      0 <= (notice_date - first_deposit_date).days <= 30)\n\n    # Determine the deadline duration based on the rules\n    if is_new_account or is_pos or is_foreign:\n        deadline_days = 90\n    else:\n        deadline_days = 45\n\n    # Calculate the initial deadline date\n    deadline_date = notice_date + timedelta(days=deadline_days)\n\n    # Return the deadline date directly, as it doesn't shift for weekends or holidays\n    return deadline_date\n\n# Example usage\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))              # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 26), date(2020, 1, 1), False, False))  # -> date(2027, 1, 10)\n    print(investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False))  # -> date(2027, 1, 9)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_5",
+          "call": "investigation_deadline(date(2026, 11, 25), date(2026, 10, 30), False, False)",
+          "message": "expected datetime.date(2027, 1, 9), got datetime.date(2027, 2, 23)",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

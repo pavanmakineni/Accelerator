@@ -52,6 +52,7 @@ python starter/reflexion_graph.py              # all 20 -> runs/reflexion/RS-xx.
 # test
 python harness/runner.py RS-01 runs/reflexion/RS-01.py --suite visible   # one file, full JSON report
 python harness/score.py runs/reflexion --suite check                      # all tasks -> score_check.json
+python starter/summarize.py      # results table from runs/<approach>_{1,2,3}/ score files + traces (no LLM calls)
 ```
 Each run overwrites its `runs/` folder: copy it (e.g. `runs/reflexion_1/`) before re-running. Average 3 runs.
 

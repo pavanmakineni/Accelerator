@@ -55,6 +55,10 @@ class UsageCounterTest(unittest.TestCase):
             self.ask(create)
         self.assertEqual(oneshot.USAGE["calls"], 0)
 
+    def test_client_gives_up_on_a_hung_request(self):
+        # A run once stalled ~25 min on one unanswered request with the library default (600 s x 3 tries).
+        self.assertEqual((oneshot.client.timeout, oneshot.client.max_retries), (60, 2))
+
     def test_request_still_uses_model_and_prompt(self):
         seen = {}
         def create(**kwargs):

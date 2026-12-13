@@ -1,0 +1,56 @@
+{
+  "task_id": "RS-11",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [],
+  "distrusted": [],
+  "best_attempt": 3,
+  "usage": {
+    "calls": 6,
+    "prompt_tokens": 5438,
+    "completion_tokens": 1943
+  },
+  "lessons": [
+    "The code broke due to a `ModuleNotFoundError: No module named 'pytz'`, which occurred because it relies on an external library that is not available in the standard library. The code incorrectly attempts to convert the submitted UTC time to New York time using the `pytz` module, instead of using the built-in `datetime` functions to handle timezones. To fix this, use `datetime.timezone` for timezone-aware datetime manipulation, and utilize the built-in `timedelta` to adjust the cutoff time and compute the next business day, all without relying on external libraries.",
+    "The code broke Rule 3 by incorrectly handling the cutoff time and not checking if the submitted wire time falls on the correct business day. The logic mistakenly assumes that if the wire is submitted after 5:00 PM but on the same day, it should still return the next business day when it should have returned the current date if it's before the cutoff and on a business day. To fix this, ensure that the logic checks the cutoff time correctly and validates that submissions before the cutoff time on a business day return that date."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import datetime, date, timezone, timedelta\nimport pytz\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Convert UTC time to New York time\n    ny_tz = pytz.timezone('America/New_York')\n    submitted_ny = submitted_at.astimezone(ny_tz)\n\n    # Define cutoff time\n    cutoff_time = submitted_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n\n    if submitted_ny < cutoff_time:\n        # Check if the current NY date is a business day\n        if submitted_ny.weekday() < 5 and submitted_ny.date() not in holidays:\n            return submitted_ny.date()\n    \n    # Getting the next business day\n    next_day = submitted_ny.date() + timedelta(days=1)\n    \n    # Loop until we find a business day\n    while next_day.weekday() >= 5 or next_day in holidays:\n        next_day += timedelta(days=1)\n    \n    return next_day\n\n# Example usage of the function would follow here.\n",
+      "passed": 0,
+      "total": null,
+      "failures": [],
+      "error": "Traceback (most recent call last):\n  File \"/Users/mspk/Documents/Sandeep/Accelerator/Projects/p1b-rulesmith/harness/_child.py\", line 31, in <module>\n    fn = getattr(load(sol_path, \"solution\"), func_name)\n                 ~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/mspk/Documents/Sandeep/Accelerator/Projects/p1b-rulesmith/harness/_child.py\", line 13, in load\n    spec.loader.exec_module(mod)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"<frozen importlib._bootstrap_external>\", line 759, in exec_module\nModuleNotFoundError: No module named 'pytz'\n",
+      "lesson": "The code broke due to a `ModuleNotFoundError: No module named 'pytz'`, which occurred because it relies on an external library that is not available in the standard library. The code incorrectly attempts to convert the submitted UTC time to New York time using the `pytz` module, instead of using the built-in `datetime` functions to handle timezones. To fix this, use `datetime.timezone` for timezone-aware datetime manipulation, and utilize the built-in `timedelta` to adjust the cutoff time and compute the next business day, all without relying on external libraries."
+    },
+    {
+      "n": 2,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Define New York timezone offset (UTC-5 during standard time, UTC-4 during daylight saving time)\n    ny_offset_standard = timedelta(hours=-5)\n    ny_offset_daylight = timedelta(hours=-4)\n\n    # Determine if daylight saving time is in effect\n    # For simplicity, we assume DST starts on the second Sunday in March and ends on the first Sunday in November\n    def is_daylight_saving(time):\n        year = time.year\n        dst_start = datetime(year, 3, (14 - (datetime(year, 3, 1).weekday() + 1) % 7)).replace(tzinfo=timezone.utc)\n        dst_end = datetime(year, 11, (7 - (datetime(year, 11, 1).weekday() + 1) % 7)).replace(tzinfo=timezone.utc)\n        return dst_start <= time < dst_end\n\n    # Convert UTC time to New York local time\n    if is_daylight_saving(submitted_at):\n        submitted_ny = submitted_at - ny_offset_daylight\n    else:\n        submitted_ny = submitted_at - ny_offset_standard\n\n    # Define cutoff time in New York local time\n    cutoff_time = submitted_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n\n    if submitted_ny < cutoff_time:\n        # Check if the current NY date is a business day\n        if submitted_ny.weekday() < 5 and submitted_ny.date() not in holidays:\n            return submitted_ny.date()\n    \n    # Getting the next business day\n    next_day = submitted_ny.date() + timedelta(days=1)\n    \n    # Loop until we find a business day\n    while next_day.weekday() >= 5 or next_day in holidays:\n        next_day += timedelta(days=1)\n    \n    return next_day\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "expected datetime.date(2026, 11, 25), got datetime.date(2026, 11, 27)"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 by incorrectly handling the cutoff time and not checking if the submitted wire time falls on the correct business day. The logic mistakenly assumes that if the wire is submitted after 5:00 PM but on the same day, it should still return the next business day when it should have returned the current date if it's before the cutoff and on a business day. To fix this, ensure that the logic checks the cutoff time correctly and validates that submissions before the cutoff time on a business day return that date."
+    },
+    {
+      "n": 3,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Define New York timezone offsets\n    utc_offset_standard = timezone(timedelta(hours=-5))\n    utc_offset_daylight = timezone(timedelta(hours=-4))\n\n    # Determine if the given datetime is in daylight saving time\n    def is_daylight_saving(dt: datetime) -> bool:\n        year = dt.year\n        # Calculate the second Sunday in March\n        march_start = datetime(year, 3, 1, tzinfo=timezone.utc)\n        march_third = march_start + timedelta(days=(14 - march_start.weekday()) % 7 + 7)\n        dst_start = march_third.replace(tzinfo=timezone.utc)\n\n        # Calculate the first Sunday in November\n        november_start = datetime(year, 11, 1, tzinfo=timezone.utc)\n        november_first = november_start + timedelta(days=(7 - november_start.weekday()) % 7)\n        dst_end = november_first.replace(tzinfo=timezone.utc)\n\n        return dst_start <= dt < dst_end\n\n    # Determine New York local time from UTC submitted_at\n    if is_daylight_saving(submitted_at):\n        submitted_ny = submitted_at.astimezone(utc_offset_daylight)\n    else:\n        submitted_ny = submitted_at.astimezone(utc_offset_standard)\n\n    # Define cutoff time (5:00 PM) in New York local time\n    cutoff_time = submitted_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n\n    # Determine if the submitted wire is before the cutoff time on a business day\n    if submitted_ny < cutoff_time and submitted_ny.weekday() < 5 and submitted_ny.date() not in holidays:\n        return submitted_ny.date()\n\n    # Getting the next business day\n    next_day = submitted_ny.date() + timedelta(days=1)\n\n    # Loop until we find a business day\n    while next_day.weekday() >= 5 or next_day in holidays:\n        next_day += timedelta(days=1)\n\n    return next_day\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

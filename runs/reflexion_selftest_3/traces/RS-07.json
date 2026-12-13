@@ -1,0 +1,70 @@
+{
+  "task_id": "RS-07",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "\"GB82 WEST 1234 5698 7654 31\"",
+      "expect": "False",
+      "rule": "Rule 5"
+    },
+    {
+      "name": "self_2",
+      "args": "\"GB82 WEST 1234 5698 7654 34\"",
+      "expect": "False",
+      "rule": "Rule 5"
+    },
+    {
+      "name": "self_3",
+      "args": "\"GB82wEst 1234 5698 7654 32\"",
+      "expect": "True",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_4",
+      "args": "\"FR1420041010050500013M02606\"",
+      "expect": "True",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_6",
+      "args": "\"XX12 1234 5678 9012 3456 7890\"",
+      "expect": "False",
+      "rule": "Rule 3"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_5",
+      "args": "\"FR1520041010050500013m02606\"",
+      "expect": "True",
+      "rule": "Rule 1",
+      "reason": "recompute says 'False'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1804,
+    "completion_tokens": 2171
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def validate_iban(iban: str) -> bool:\n    # Rule 1: Check if the type is string, remove spaces, and convert to upper case\n    if not isinstance(iban, str):\n        return False\n    iban = iban.replace(\" \", \"\").upper()\n\n    # Rule 2: Check if it contains only A-Z and 0-9\n    if not all(c.isalnum() for c in iban):\n        return False\n\n    # Rule 3: Check country code and length\n    country_len = {\n        'GB': 22, 'DE': 22, 'FR': 27, 'ES': 24,\n        'IT': 27, 'NL': 18, 'IE': 22, 'CH': 21,\n        'AE': 23, 'SA': 24\n    }\n    \n    country_code = iban[:2]\n    if country_code not in country_len or len(iban) != country_len[country_code]:\n        return False\n\n    # Rule 4: Check characters 3 and 4 must be digits\n    if not iban[2:4].isdigit():\n        return False\n\n    # Rule 5: Rearrange characters and convert letters\n    rearranged = iban[4:] + iban[:4]  # Move the first 4 characters to the end\n    numeric_repr = \"\"\n    \n    for char in rearranged:\n        if char.isdigit():\n            numeric_repr += char\n        else:\n            numeric_repr += str(ord(char) - ord('A') + 10)  # A -> 10, B -> 11, ..., Z -> 35\n\n    # Check if the resulting number modulo 97 equals 1\n    return int(numeric_repr) % 97 == 1\n\n# Example usage\nif __name__ == \"__main__\":\n    print(validate_iban(\"GB82 WEST 1234 5698 7654 32\"))  # True\n    print(validate_iban(\"GB82 WEST 1234 5698 7654 33\"))  # False\n    print(validate_iban(\"DE89 3704 0044 0532 0130 00\"))  # True\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

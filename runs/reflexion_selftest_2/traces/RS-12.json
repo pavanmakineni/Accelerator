@@ -1,0 +1,70 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"300\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"300\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_2",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 4, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"300.01\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[\"V1\"]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_3",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 4, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"199.99\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_5",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"us\"}, {\"ts\": datetime(2026, 11, 25, 10, 45, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"MX\"}]",
+      "expect": "[\"V2\"]",
+      "rule": "V2"
+    },
+    {
+      "name": "self_6",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "None"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_4",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"-400\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "RAISES:ValueError",
+      "rule": "V1",
+      "reason": "recompute says '[]'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 3638,
+    "completion_tokens": 2916
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timedelta, timezone\n\ndef velocity_flags(txns: list) -> list:\n    v1_fired = False\n    v2_fired = False\n\n    # Process transactions for V1\n    cnp_txns = sorted(\n        [txn for txn in txns if txn[\"channel\"] == \"cnp\"],\n        key=lambda txn: txn[\"ts\"]\n    )\n    \n    # Check V1 conditions\n    for i in range(len(cnp_txns)):\n        total_amount = Decimal('0.00')\n        j = i\n        while j < len(cnp_txns) and (cnp_txns[j][\"ts\"] - cnp_txns[i][\"ts\"]) <= timedelta(minutes=10):\n            total_amount += cnp_txns[j][\"amount\"]\n            j += 1\n        if total_amount > Decimal('1000.00'):\n            v1_fired = True\n            break\n    \n    # Process transactions for V2\n    cp_txns = [\n        (txn[\"ts\"], txn[\"country\"].lower()) for txn in txns if txn[\"channel\"] == \"cp\"\n    ]\n    \n    # Check V2 conditions\n    cp_txns.sort(key=lambda x: x[0])  # Sort by timestamp\n    for i in range(len(cp_txns)):\n        country_set = {cp_txns[i][1]}\n        j = i + 1\n        while j < len(cp_txns) and (cp_txns[j][0] - cp_txns[i][0]) <= timedelta(minutes=60):\n            country_set.add(cp_txns[j][1])\n            j += 1\n        if len(country_set) > 1:\n            v2_fired = True\n            break\n            \n    rules_triggered = []\n    if v1_fired:\n        rules_triggered.append(\"V1\")\n    if v2_fired:\n        rules_triggered.append(\"V2\")\n\n    return sorted(rules_triggered)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

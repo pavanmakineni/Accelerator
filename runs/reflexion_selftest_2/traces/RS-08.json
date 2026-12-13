@@ -1,0 +1,71 @@
+{
+  "task_id": "RS-08",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"-1\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"10000\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"100.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"50000\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"900.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"50001\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"900.03\")",
+      "rule": "Rule 3"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_3",
+      "args": "Decimal(\"10001\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"100.01\")",
+      "rule": "Rule 3",
+      "reason": "recompute says \"Decimal('100.02')\""
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"49999\"), [(Decimal(\"10000\"), \"1.00\"), (Decimal(\"50000\"), \"2.00\"), (None, \"3.00\")]",
+      "expect": "Decimal(\"900.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute says \"Decimal('899.98')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2280,
+    "completion_tokens": 2757
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef annual_interest(balance: Decimal, tiers: list) -> Decimal:\n    if balance <= 0:\n        return Decimal(\"0.00\")\n    \n    # Sort tiers by upper_bound, with None last\n    sorted_tiers = sorted(tiers, key=lambda x: (x[0] is None, x[0]))\n\n    total_interest = Decimal(\"0.00\")\n    previous_upper_bound = Decimal(\"0.00\")\n    \n    for upper_bound, rate_percent in sorted_tiers:\n        if upper_bound is not None and balance > upper_bound:\n            amount = upper_bound - previous_upper_bound\n            total_interest += amount * Decimal(rate_percent) / Decimal(\"100\")\n            previous_upper_bound = upper_bound\n        elif upper_bound is None:\n            amount = balance - previous_upper_bound\n            total_interest += amount * Decimal(rate_percent) / Decimal(\"100\")\n            break\n        else:\n            amount = balance - previous_upper_bound\n            total_interest += amount * Decimal(rate_percent) / Decimal(\"100\")\n            break\n\n    # Round to nearest cent, halves up\n    return total_interest.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 4,
+      "lesson": null
+    }
+  ]
+}

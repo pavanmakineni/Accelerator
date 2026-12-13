@@ -1,0 +1,144 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_2",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"600\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[\"V1\"]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_3",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"300\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"299.99\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "V1"
+    },
+    {
+      "name": "self_4",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"75\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 11, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"100\"), \"channel\": \"cp\", \"country\": \"MX\"}]",
+      "expect": "[\"V2\"]",
+      "rule": "V2"
+    },
+    {
+      "name": "self_5",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 11, 1, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"MX\"}]",
+      "expect": "[]",
+      "rule": "V2"
+    },
+    {
+      "name": "self_6",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"80\"), \"channel\": \"cp\", \"country\": \"Us\"}, {\"ts\": datetime(2026, 11, 25, 10, 30, tzinfo=timezone.utc), \"amount\": Decimal(\"120\"), \"channel\": \"cp\", \"country\": \"us\"}]",
+      "expect": "[]",
+      "rule": "V2"
+    }
+  ],
+  "self_tests_dropped": [],
+  "distrusted": [],
+  "best_attempt": 4,
+  "usage": {
+    "calls": 9,
+    "prompt_tokens": 13958,
+    "completion_tokens": 4887
+  },
+  "lessons": [
+    "The code broke Rule 12 by failing to correctly identify valid conditions for both V1 and V2 flags. For V1, it did not properly handle the accumulation of transaction amounts and their timestamps within the required time window, while for V2, it incorrectly checked for transactions within the same country instead of across different countries. To fix the implementation, ensure that for V1 the amounts are aggregated correctly within a sliding window of timestamps and that V2 only verifies transactions from different countries, considering them case insensitively. DISTRUST: self_2, self_4, self_6",
+    "The code broke Rule 12 because it incorrectly fails to count transactions that are exactly 10 minutes apart, as it only looks for transactions with a time difference that is strictly greater than 600 seconds. The fix should involve checking for the 10-minute window inclusively, ensuring that if the transactions are exactly 10 minutes apart, they are still considered valid for V1. So the comparison should use `<= 600` seconds instead of strictly `>` 600 seconds. DISTRUST: self_2",
+    "The code broke Rule 12 (V1) by not correctly identifying that two card-not-present transactions with amounts totaling $1,100.00 within a 10-minute window should trigger a flag, as the cumulative amount exceeds the threshold required. The code only triggers a V1 flag if there are three transactions, even if two are sufficient. To fix this, modify the amount calculation to check all combinations of two or more transactions within the time limit rather than requiring a minimum of three. DISTRUST: self_2"
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom collections import defaultdict\n\ndef velocity_flags(txns: list) -> list:\n    v1_transactions = []\n    v2_transactions = []\n\n    # Separate transactions into v1 and v2 categories\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    v1_flag = False\n    v2_flag = False\n\n    # Check for V1 violations\n    if len(v1_transactions) >= 3:\n        v1_transactions.sort(key=lambda x: x['ts'])\n        for i in range(len(v1_transactions) - 2):\n            window = [v1_transactions[i]]\n            amount_sum = v1_transactions[i]['amount']\n            for j in range(i + 1, len(v1_transactions)):\n                window.append(v1_transactions[j])\n                amount_sum += v1_transactions[j]['amount']\n                if (v1_transactions[j]['ts'] - window[0]['ts']).total_seconds() > 600:  # 10 minutes\n                    break\n                if len(window) >= 3 and amount_sum > Decimal(\"1000.00\"):\n                    v1_flag = True\n                    break\n            if v1_flag:\n                break\n\n    # Check for V2 violations\n    if len(v2_transactions) >= 2:\n        countries_seen = defaultdict(list)\n        for txn in v2_transactions:\n            countries_seen[txn['country'].lower()].append(txn)\n\n        # Compare transactions in different countries\n        for country, txns in countries_seen.items():\n            if len(txns) < 2:\n                continue\n            for i in range(len(txns)):\n                for j in range(i + 1, len(txns)):\n                    if (txns[j]['ts'] - txns[i]['ts']).total_seconds() <= 3600:  # 60 minutes\n                        v2_flag = True\n                        break\n                if v2_flag:\n                    break\n\n    result = []\n    if v1_flag:\n        result.append(\"V1\")\n    if v2_flag:\n        result.append(\"V2\")\n    \n    return result\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 45, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"MX\"}])",
+          "message": "expected ['V2'], got []",
+          "source": "visible"
+        },
+        {
+          "name": "self_2",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"600\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}])",
+          "message": "expected ['V1'], got []",
+          "source": "self"
+        },
+        {
+          "name": "self_4",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"75\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 11, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"100\"), \"channel\": \"cp\", \"country\": \"MX\"}])",
+          "message": "expected ['V2'], got []",
+          "source": "self"
+        },
+        {
+          "name": "self_6",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"80\"), \"channel\": \"cp\", \"country\": \"Us\"}, {\"ts\": datetime(2026, 11, 25, 10, 30, tzinfo=timezone.utc), \"amount\": Decimal(\"120\"), \"channel\": \"cp\", \"country\": \"us\"}])",
+          "message": "expected [], got ['V2']",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 3,
+      "self_total": 6,
+      "lesson": "The code broke Rule 12 by failing to correctly identify valid conditions for both V1 and V2 flags. For V1, it did not properly handle the accumulation of transaction amounts and their timestamps within the required time window, while for V2, it incorrectly checked for transactions within the same country instead of across different countries. To fix the implementation, ensure that for V1 the amounts are aggregated correctly within a sliding window of timestamps and that V2 only verifies transactions from different countries, considering them case insensitively. DISTRUST: self_2, self_4, self_6"
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom collections import defaultdict\n\ndef velocity_flags(txns: list) -> list:\n    v1_transactions = []\n    v2_transactions = []\n\n    # Separate transactions into v1 and v2 categories\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    v1_flag = False\n    v2_flag = False\n\n    # Check for V1 violations\n    if len(v1_transactions) >= 3:\n        v1_transactions.sort(key=lambda x: x['ts'])\n        n = len(v1_transactions)\n        for i in range(n):\n            amount_sum = v1_transactions[i]['amount']\n            for j in range(i + 1, n):\n                # Check if the transactions are within 10 minutes\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() > 600:  \n                    break\n                amount_sum += v1_transactions[j]['amount']\n                if j - i + 1 >= 3 and amount_sum > Decimal(\"1000.00\"):\n                    v1_flag = True\n                    break\n            if v1_flag:\n                break\n\n    # Check for V2 violations\n    if len(v2_transactions) >= 2:\n        # To ensure different countries are compared case insensitively\n        country_txns = defaultdict(list)\n        for txn in v2_transactions:\n            country_txns[txn['country'].lower()].append(txn)\n\n        countries = list(country_txns.keys())\n        m = len(countries)\n        for i in range(m):\n            if len(country_txns[countries[i]]) < 1:\n                continue\n            for j in range(i + 1, m):\n                if len(country_txns[countries[j]]) < 1:\n                    continue\n                # Compare transactions from different countries\n                for txn1 in country_txns[countries[i]]:\n                    for txn2 in country_txns[countries[j]]:\n                        if (txn2['ts'] - txn1['ts']).total_seconds() <= 3600:  # 60 minutes\n                            v2_flag = True\n                            break\n                    if v2_flag:\n                        break\n                if v2_flag:\n                    break\n            if v2_flag:\n                break\n\n    result = []\n    if v1_flag:\n        result.append(\"V1\")\n    if v2_flag:\n        result.append(\"V2\")\n    \n    return result\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_2",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"600\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}])",
+          "message": "expected ['V1'], got []",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 6,
+      "lesson": "The code broke Rule 12 because it incorrectly fails to count transactions that are exactly 10 minutes apart, as it only looks for transactions with a time difference that is strictly greater than 600 seconds. The fix should involve checking for the 10-minute window inclusively, ensuring that if the transactions are exactly 10 minutes apart, they are still considered valid for V1. So the comparison should use `<= 600` seconds instead of strictly `>` 600 seconds. DISTRUST: self_2"
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom collections import defaultdict\n\ndef velocity_flags(txns: list) -> list:\n    v1_transactions = []\n    v2_transactions = []\n\n    # Separate transactions into v1 and v2 categories\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    v1_flag = False\n    v2_flag = False\n\n    # Check for V1 violations\n    if len(v1_transactions) >= 3:\n        v1_transactions.sort(key=lambda x: x['ts'])\n        n = len(v1_transactions)\n\n        # Sliding window approach for V1\n        for i in range(n):\n            amount_sum = v1_transactions[i]['amount']\n            for j in range(i + 1, n):\n                # Check if the transactions are within 10 minutes\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() > 600:  \n                    break\n                amount_sum += v1_transactions[j]['amount']\n                if j - i + 1 >= 3 and amount_sum > Decimal(\"1000.00\"):\n                    v1_flag = True\n                    break\n            if v1_flag:\n                break\n\n    # Check for V2 violations\n    if len(v2_transactions) >= 2:\n        # To ensure different countries are compared case insensitively\n        country_txns = defaultdict(list)\n        for txn in v2_transactions:\n            country_txns[txn['country'].lower()].append(txn)\n\n        countries = list(country_txns.keys())\n        m = len(countries)\n        for i in range(m):\n            if len(country_txns[countries[i]]) < 1:\n                continue\n            for j in range(i + 1, m):\n                if len(country_txns[countries[j]]) < 1:\n                    continue\n                # Compare transactions from different countries\n                for txn1 in country_txns[countries[i]]:\n                    for txn2 in country_txns[countries[j]]:\n                        if (txn2['ts'] - txn1['ts']).total_seconds() <= 3600:  # 60 minutes\n                            v2_flag = True\n                            break\n                    if v2_flag:\n                        break\n                if v2_flag:\n                    break\n            if v2_flag:\n                break\n\n    result = []\n    if v1_flag:\n        result.append(\"V1\")\n    if v2_flag:\n        result.append(\"V2\")\n    \n    return result\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_2",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"600\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 5, tzinfo=timezone.utc), \"amount\": Decimal(\"500\"), \"channel\": \"cnp\", \"country\": \"US\"}])",
+          "message": "expected ['V1'], got []",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 6,
+      "lesson": "The code broke Rule 12 (V1) by not correctly identifying that two card-not-present transactions with amounts totaling $1,100.00 within a 10-minute window should trigger a flag, as the cumulative amount exceeds the threshold required. The code only triggers a V1 flag if there are three transactions, even if two are sufficient. To fix this, modify the amount calculation to check all combinations of two or more transactions within the time limit rather than requiring a minimum of three. DISTRUST: self_2"
+    },
+    {
+      "n": 4,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\n\ndef velocity_flags(txns: list) -> list:\n    v1_transactions = []\n    v2_transactions = []\n\n    # Separate transactions into v1 and v2 categories\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    v1_flag = False\n    v2_flag = False\n\n    # Check for V1 violations\n    n = len(v1_transactions)\n    if n >= 2:  # At least two transactions are needed to fire V1\n        v1_transactions.sort(key=lambda x: x['ts'])\n        \n        # Sliding window approach for V1\n        for i in range(n):\n            amount_sum = v1_transactions[i]['amount']\n            for j in range(i + 1, n):\n                # Check if the transactions are within 10 minutes\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() > 600:  \n                    break\n                amount_sum += v1_transactions[j]['amount']\n                if amount_sum > Decimal(\"1000.00\"):\n                    v1_flag = True\n                    break\n            if v1_flag:\n                break\n\n    # Check for V2 violations\n    if len(v2_transactions) >= 2:\n        seen_countries = {}\n        for txn in v2_transactions:\n            country = txn['country'].lower()\n            if country not in seen_countries:\n                seen_countries[country] = []\n            seen_countries[country].append(txn)\n\n        countries = list(seen_countries.keys())\n        m = len(countries)\n\n        for i in range(m):\n            for j in range(i + 1, m):\n                for txn1 in seen_countries[countries[i]]:\n                    for txn2 in seen_countries[countries[j]]:\n                        if (txn2['ts'] - txn1['ts']).total_seconds() <= 3600:  # 60 minutes\n                            v2_flag = True\n                            break\n                    if v2_flag:\n                        break\n                if v2_flag:\n                    break\n            if v2_flag:\n                break\n\n    result = []\n    if v1_flag:\n        result.append(\"V1\")\n    if v2_flag:\n        result.append(\"V2\")\n    \n    return result\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 6,
+      "self_total": 6,
+      "lesson": null
+    }
+  ]
+}

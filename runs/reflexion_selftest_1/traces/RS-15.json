@@ -1,0 +1,71 @@
+{
+  "task_id": "RS-15",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[(date(2026, 11, 1), \"dining\", Decimal(\"1500.00\")), (date(2026, 11, 2), \"dining\", Decimal(\"-300.00\"))]",
+      "expect": "Decimal(\"36.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_3",
+      "args": "[(date(2026, 11, 1), \"grocery\", Decimal(\"100.00\")), (date(2026, 11, 2), \"grocery\", Decimal(\"-100.00\"))]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_4",
+      "args": "[(date(2026, 11, 1), \"Dining\", Decimal(\"800.00\")), (date(2026, 11, 2), \"dining\", Decimal(\"700.00\"))]",
+      "expect": "Decimal(\"45.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_6",
+      "args": "[(date(2026, 11, 1), \"dining\", \"100.00\")]",
+      "expect": "RAISES:TypeError",
+      "rule": "Rule 6"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_2",
+      "args": "[(date(2026, 11, 1), \"dining\", Decimal(\"1500.00\")), (date(2026, 11, 2), \"dining\", Decimal(\"1.00\"))]",
+      "expect": "Decimal(\"36.03\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('45.01')\""
+    },
+    {
+      "name": "self_5",
+      "args": "[(date(2026, 11, 1), \"dining\", Decimal(\"1500.10\"))]",
+      "expect": "Decimal(\"36.00\")",
+      "rule": "Rule 5",
+      "reason": "recompute says \"Decimal('45.00')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2026,
+    "completion_tokens": 2525
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\n\ndef cashback(transactions: list) -> Decimal:\n    # Dictionary to hold the net spending for each category per quarter\n    quarters_spending = {}\n\n    # Define quarter mappings\n    def get_quarter(dt: date):\n        year = dt.year\n        if 1 <= dt.month <= 3:\n            return (year, 1)\n        elif 4 <= dt.month <= 6:\n            return (year, 2)\n        elif 7 <= dt.month <= 9:\n            return (year, 3)\n        elif 10 <= dt.month <= 12:\n            return (year, 4)\n\n    # Process each transaction\n    for trans_date, category, amount in transactions:\n        quarter = get_quarter(trans_date)\n        category = category.lower()\n\n        if quarter not in quarters_spending:\n            quarters_spending[quarter] = {}\n\n        if category not in quarters_spending[quarter]:\n            quarters_spending[quarter][category] = Decimal('0.00')\n\n        quarters_spending[quarter][category] += amount\n\n    total_cashback = Decimal('0.00')\n\n    # Calculate cashback for each category per quarter\n    for quarter, categories in quarters_spending.items():\n        for category, net_amount in categories.items():\n            if net_amount <= 0:\n                continue  # No cashback for zero or negative net spending\n\n            if category == 'dining':\n                # Handle dining category with different rates\n                if net_amount <= Decimal('1500.00'):\n                    cashback_amount = net_amount * Decimal('0.03')\n                else:\n                    cashback_amount = (Decimal('1500.00') * Decimal('0.03') + \n                                       (net_amount - Decimal('1500.00')) * Decimal('0.01'))\n            elif category == 'grocery':\n                cashback_amount = net_amount * Decimal('0.02')\n            else:\n                cashback_amount = net_amount * Decimal('0.01')\n\n            total_cashback += cashback_amount\n\n    # Round down to 2 decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    return total_cashback\n\n# Example tests\nif __name__ == \"__main__\":\n    print(cashback([(date(2026, 11, 1), \"dining\", Decimal(\"100.00\")), \n                     (date(2026, 11, 2), \"grocery\", Decimal(\"50.00\")), \n                     (date(2026, 11, 3), \"fuel\", Decimal(\"20.00\"))]))  # -> Decimal(\"4.20\")\n\n    print(cashback([(date(2026, 11, 1), \"dining\", Decimal(\"2000.00\"))]))  # -> Decimal(\"50.00\")\n\n    print(cashback([]))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 4,
+      "lesson": null
+    }
+  ]
+}

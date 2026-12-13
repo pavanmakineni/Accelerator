@@ -1,0 +1,70 @@
+{
+  "task_id": "RS-07",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "\"GB82-WEST-1234-5698-7654-32\"",
+      "expect": "False",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "\"DE89 3704 0044 0532 0130 !0\"",
+      "expect": "False",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_3",
+      "args": "\"ZZ89 3704 0044 0532 0130 00\"",
+      "expect": "False",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_4",
+      "args": "\"GB00 0000 0000 0000 0000 00\"",
+      "expect": "False",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_6",
+      "args": "\"gb82 west 1234 5698 7654 32\"",
+      "expect": "True",
+      "rule": "Case Insensitivity"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_5",
+      "args": "\"IT60 X054 2811 1010 0000 0123 456\"",
+      "expect": "False",
+      "rule": "Rule 5",
+      "reason": "recompute says 'True'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1817,
+    "completion_tokens": 1963
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "import re\n\ndef validate_iban(iban: str) -> bool:\n    # Validate input type\n    if not isinstance(iban, str):\n        return False\n    \n    # Step 1: Remove spaces and convert to upper case\n    iban = iban.replace(' ', '').upper()\n    \n    # Step 2: Check allowed characters\n    if not re.match(r'^[A-Z0-9]+$', iban):\n        return False\n    \n    # Step 3: Validate country code and length\n    country_lengths = {\n        'GB': 22,\n        'DE': 22,\n        'FR': 27,\n        'ES': 24,\n        'IT': 27,\n        'NL': 18,\n        'IE': 22,\n        'CH': 21,\n        'AE': 23,\n        'SA': 24\n    }\n    \n    country_code = iban[:2]\n    if country_code not in country_lengths or len(iban) != country_lengths[country_code]:\n        return False\n    \n    # Step 4: Check that positions 3 and 4 are digits\n    if not iban[2:4].isdigit():\n        return False\n    \n    # Step 5: Reformat the IBAN for checksum calculation\n    reformatted_iban = iban[4:] + iban[:4]\n    reformatted_iban = ''.join(str(ord(char) - 55) if char.isalpha() else char for char in reformatted_iban)\n    \n    # Step 6: Convert to integer and check mod 97\n    if int(reformatted_iban) % 97 != 1:\n        return False\n    \n    return True\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

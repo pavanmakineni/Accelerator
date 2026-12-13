@@ -14,7 +14,9 @@ from openai import OpenAI
 load_dotenv(os.path.join(ROOT, ".env"))   # OPENAI_API_KEY from .env; an exported variable still wins
 
 MODEL = os.environ.get("MODEL", "gpt-4o-mini")
-client = OpenAI()   # reads OPENAI_API_KEY
+# reads OPENAI_API_KEY. A normal call takes seconds; the library default (10 min timeout, 2 retries) let one hung
+# request stall a whole run for ~30 min, so give up on a request after 60 s (still retried twice).
+client = OpenAI(timeout=60, max_retries=2)
 
 # Cost guard: running totals for every successful ask_llm call in this process (one-shot and Reflexion).
 USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}

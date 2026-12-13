@@ -1,0 +1,92 @@
+{
+  "task_id": "RS-13",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[(date(2026, 11, 2), Decimal(\"10.00\")), (date(2026, 11, 3), Decimal(\"-2.50\"))], 2026, 11",
+      "expect": "Decimal(\"0.50\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "[(date(2026, 10, 30), Decimal(\"-5.75\")), (date(2026, 11, 1), Decimal(\"-6.00\"))], 2026, 11",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_3",
+      "args": "[(date(2026, 11, 2), Decimal(\"-4.00\")), (date(2026, 11, 3), Decimal(\"-1.00\"))], 2026, 11",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 3"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_4",
+      "args": "[(date(2026, 11, 2), Decimal(\"-4.50\")), (date(2026, 11, 3), Decimal(\"-1.75\"))], 2026, 11",
+      "expect": "Decimal(\"1.25\")",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('0.75')\""
+    },
+    {
+      "name": "self_5",
+      "args": "[(date(2026, 11, 1), Decimal(\"-150.00\")), (date(2026, 11, 2), Decimal(\"-50.00\"))], 2026, 11",
+      "expect": "Decimal(\"100.00\")",
+      "rule": "Rule 5",
+      "reason": "recompute says \"Decimal('0.00')\""
+    },
+    {
+      "name": "self_6",
+      "args": "[(date(2026, 11, 31), Decimal(\"-10.00\"))], 2026, 11",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 6",
+      "reason": "recompute says \"Decimal('0.00')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 2,
+  "usage": {
+    "calls": 5,
+    "prompt_tokens": 4100,
+    "completion_tokens": 2640
+  },
+  "lessons": [
+    "The code breaks Rule 3 because it incorrectly computes the amount saved when the debit is not rounded correctly; it adds $1 to the debit amount instead of simply calculating the difference from the next whole dollar. To fix this, ensure that when a debit is processed, only the fractional part is calculated to determine the round-up savings, and the total saved should be capped at $100 properly. DISTRUST: self_1"
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    cap = Decimal('100.00')\n\n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate the round-up savings\n            debit_amount = abs(amount)\n            if debit_amount % 1 != 0:\n                round_up_amount = (debit_amount + 1).to_integral_value() - debit_amount\n                total_saved += round_up_amount\n\n    # Cap the savings at $100\n    total_saved = min(total_saved, cap)\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example usage\nprint(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\nprint(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\nprint(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"10.00\")), (date(2026, 11, 3), Decimal(\"-2.50\"))], 2026, 11)",
+          "message": "expected Decimal('0.50'), got Decimal('1.50')",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 2,
+      "self_total": 3,
+      "lesson": "The code breaks Rule 3 because it incorrectly computes the amount saved when the debit is not rounded correctly; it adds $1 to the debit amount instead of simply calculating the difference from the next whole dollar. To fix this, ensure that when a debit is processed, only the fractional part is calculated to determine the round-up savings, and the total saved should be capped at $100 properly. DISTRUST: self_1"
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    cap = Decimal('100.00')\n\n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate the round-up savings\n            debit_amount = abs(amount)\n            whole_dollars = debit_amount.to_integral_value()\n            if debit_amount != whole_dollars:\n                round_up_amount = Decimal('1.00') - (debit_amount - whole_dollars)\n                total_saved += round_up_amount\n\n    # Cap the savings at $100\n    total_saved = min(total_saved, cap)\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example usage\nif __name__ == \"__main__\":\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n    print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"10.00\")), (date(2026, 11, 3), Decimal(\"-2.50\"))], 2026, 11))  # -> Decimal(\"0.50\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 3,
+      "self_total": 3,
+      "lesson": null
+    }
+  ]
+}

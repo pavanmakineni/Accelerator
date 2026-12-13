@@ -1,0 +1,70 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 4, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"200\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "Rule V1"
+    },
+    {
+      "name": "self_2",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 4, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"201\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[\"V1\"]",
+      "rule": "Rule V1"
+    },
+    {
+      "name": "self_3",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 4, tzinfo=timezone.utc), \"amount\": Decimal(\"400\"), \"channel\": \"cnp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 9, tzinfo=timezone.utc), \"amount\": Decimal(\"201.01\"), \"channel\": \"cnp\", \"country\": \"US\"}]",
+      "expect": "[\"V1\"]",
+      "rule": "Rule V1"
+    },
+    {
+      "name": "self_4",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 59, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"US\"}]",
+      "expect": "[]",
+      "rule": "Rule V2"
+    },
+    {
+      "name": "self_5",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 59, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"MX\"}]",
+      "expect": "[\"V2\"]",
+      "rule": "Rule V2"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_6",
+      "args": "[{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 11, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"MX\"}]",
+      "expect": "[]",
+      "rule": "Rule V2",
+      "reason": "recompute says \"['V2']\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 3725,
+    "completion_tokens": 3068
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timedelta, timezone\n\n\ndef velocity_flags(txns: list) -> list:\n    v1_flag = False\n    v2_flag = False\n    \n    # Separate transactions into categories\n    cnp_txns = [txn for txn in txns if txn[\"channel\"] == \"cnp\"]\n    cp_txns = [txn for txn in txns if txn[\"channel\"] == \"cp\"]\n\n    # Check for V1 conditions\n    if len(cnp_txns) >= 3:\n        # Sort transactions by timestamp\n        cnp_txns.sort(key=lambda x: x[\"ts\"])\n        for i in range(len(cnp_txns) - 2):\n            # Check the time window of 10 minutes\n            start_time = cnp_txns[i][\"ts\"]\n            end_time = cnp_txns[i + 2][\"ts\"]\n            if (end_time - start_time) <= timedelta(minutes=10):\n                total_amount = sum(txn[\"amount\"] for txn in cnp_txns[i:i + 3])\n                if total_amount > Decimal(\"1000.00\"):\n                    v1_flag = True\n                    break\n\n    # Check for V2 conditions\n    if len(cp_txns) >= 2:\n        # Sort transactions by timestamp\n        cp_txns.sort(key=lambda x: x[\"ts\"])\n        for i in range(len(cp_txns) - 1):\n            # Check the time window of 60 minutes\n            start_time = cp_txns[i][\"ts\"]\n            end_time = cp_txns[i + 1][\"ts\"]\n            if (end_time - start_time) <= timedelta(minutes=60):\n                if cp_txns[i][\"country\"].lower() != cp_txns[i + 1][\"country\"].lower():\n                    v2_flag = True\n                    break\n\n    # Prepare result based on flags\n    result = []\n    if v1_flag:\n        result.append(\"V1\")\n    if v2_flag:\n        result.append(\"V2\")\n    \n    return result\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

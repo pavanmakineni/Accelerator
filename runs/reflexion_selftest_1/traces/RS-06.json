@@ -1,0 +1,65 @@
+{
+  "task_id": "RS-06",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "\"1234567890123\"",
+      "expect": "\"123456******0123\"",
+      "rule": "Rule 3 - Lower Bound",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "\"1234567890123456789\"",
+      "expect": "\"123456********6789\"",
+      "rule": "Rule 3 - Upper Bound",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "\"123456789012\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 3 - Just Below Lower Bound",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "\"12345678901234567890\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 3 - Just Above Upper Bound",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "\"4111-1111-1111-1111\"",
+      "expect": "\"4111-11**-****-1111\"",
+      "rule": "Rule 5 - Hyphens",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1396,
+    "completion_tokens": 1423
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def mask_pan(pan: str) -> str:\n    # Step 1: Strip leading and trailing whitespace\n    pan = pan.strip()\n    \n    # Step 2: Validate characters\n    if not all(c.isdigit() or c.isspace() or c == '-' for c in pan):\n        raise ValueError(\"PAN contains invalid characters.\")\n    \n    # Step 3: Count the digits\n    digits_only = ''.join(c for c in pan if c.isdigit())\n    digit_count = len(digits_only)\n    \n    if digit_count < 13 or digit_count > 19:\n        raise ValueError(\"PAN must contain between 13 and 19 digits.\")\n    \n    # Step 4: Mask the PAN\n    masked_pan = ''\n    digit_index = 0\n    \n    for c in pan:\n        if c.isdigit():\n            if digit_index < 6 or digit_index >= digit_count - 4:\n                masked_pan += c\n            else:\n                masked_pan += '*'\n            digit_index += 1\n        else:\n            masked_pan += c  # Preserve spaces and hyphens\n    \n    return masked_pan\n\n# Examples for testing\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))          # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))      # -> \"4111 11** **** 1111\"\n    try:\n        print(mask_pan(\"4111a11111111111\"))      # -> ValueError is raised\n    except ValueError as e:\n        print(e)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

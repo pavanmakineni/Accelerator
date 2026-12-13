@@ -1,0 +1,66 @@
+{
+  "task_id": "RS-20",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_3",
+      "args": "Decimal(\"10000\"), \"4.00\", 12, 13",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"-10000\"), \"4.00\", 12, 3",
+      "expect": "Decimal(\"-197.26\")",
+      "rule": "Rule 3"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"10000\"), \"4.00\", 12, 0",
+      "expect": "Decimal(\"294.52\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('197.26')\""
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"10000\"), \"4.00\", 12, 11",
+      "expect": "Decimal(\"245.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('197.26')\""
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"10000\"), \"4.00\", 6, 1",
+      "expect": "Decimal(\"49.32\")",
+      "rule": "Rule 2",
+      "reason": "recompute says \"Decimal('98.63')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1859,
+    "completion_tokens": 1549
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef cd_early_withdrawal_penalty(principal: Decimal, annual_rate_percent: str, term_months: int, months_held: int) -> Decimal:\n    if months_held >= term_months:\n        return Decimal(\"0.00\")\n    \n    days = 0\n    if term_months < 12:\n        days = 90\n    elif 12 <= term_months <= 36:\n        days = 180\n    else:\n        days = 365\n\n    # Convert the annual rate to a Decimal\n    annual_rate = Decimal(annual_rate_percent)\n    \n    # Calculate the penalty\n    penalty = principal * annual_rate / Decimal(\"100\") * Decimal(days) / Decimal(\"365\")\n    \n    # Round to nearest cent (halves up)\n    penalty = penalty.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n    \n    return penalty\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 2,
+      "self_total": 2,
+      "lesson": null
+    }
+  ]
+}

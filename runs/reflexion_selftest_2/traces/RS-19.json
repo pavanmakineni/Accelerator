@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-19",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "date(2020, 1, 1), [(date(2025, 6, 1), \"Deposit\"), (date(2026, 10, 1), \"WITHDRAWAL\")], date(2026, 11, 25)",
+      "expect": "\"active\"",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "date(2020, 1, 1), [(date(2026, 11, 26), \"deposit\")], date(2026, 11, 25)",
+      "expect": "\"escheat_review\"",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "date(2020, 1, 1), [(date(2024, 1, 1), \"deposit\")], date(2025, 1, 1)",
+      "expect": "\"dormant\"",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 1), \"deposit\")], date(2025, 1, 1)",
+      "expect": "\"escheat_review\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "date(2020, 1, 1), [(date(2022, 12, 31), \"deposit\")], date(2025, 1, 1)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "date(2023, 11, 25), [], date(2023, 11, 30)",
+      "expect": "\"escheat_review\"",
+      "rule": "Rule 5",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2211,
+    "completion_tokens": 1994
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date\n\ndef dormancy_status(account_opened: date, events: list, today: date) -> str:\n    customer_events = {'deposit', 'withdrawal', 'transfer', 'login', 'contact'}\n    \n    # Filter events to only include the relevant customer-initiated events dated up to today\n    valid_activity_dates = [\n        event_date for event_date, event_type in events\n        if event_date <= today and event_type in customer_events\n    ]\n    \n    # Determine the last activity date\n    last_activity = max(valid_activity_dates, default=account_opened)\n    \n    # Calculate days inactive\n    days_inactive = (today - last_activity).days\n    \n    # Determine the dormancy status\n    if days_inactive >= 1095:\n        return \"escheat_review\"\n    elif days_inactive >= 365:\n        return \"dormant\"\n    else:\n        return \"active\"\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

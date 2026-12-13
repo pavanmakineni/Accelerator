@@ -1,0 +1,71 @@
+{
+  "task_id": "RS-14",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"-100.00\"), Decimal(\"10.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"35.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"100.00\"), Decimal(\"10.00\"), Decimal(\"20.00\"), Decimal(\"90.00\")",
+      "expect": "Decimal(\"100.00\")",
+      "rule": "Rule 5"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_3",
+      "args": "Decimal(\"3500.00\"), Decimal(\"200.00\"), Decimal(\"20.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"77.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute says \"Decimal('255.00')\""
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"34.99\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute says \"Decimal('34.99')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1801,
+    "completion_tokens": 2311
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef minimum_payment(new_balance: Decimal, interest_charged: Decimal, fees_charged: Decimal, past_due: Decimal) -> Decimal:\n    if new_balance <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    base_payment = (new_balance * Decimal(\"0.01\")) + interest_charged + fees_charged\n    if base_payment < Decimal(\"35.00\"):\n        base_payment = Decimal(\"35.00\")\n    \n    total_payment = base_payment + past_due\n    \n    if total_payment > new_balance:\n        total_payment = new_balance\n    \n    # Round to the nearest cent, rounding halves up\n    return total_payment.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n# Example usages\nif __name__ == \"__main__\":\n    print(minimum_payment(Decimal(\"1000.00\"), Decimal(\"10.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")))  # -> Decimal(\"35.00\")\n    print(minimum_payment(Decimal(\"5000.00\"), Decimal(\"60.00\"), Decimal(\"40.00\"), Decimal(\"0.00\")))  # -> Decimal(\"150.00\")\n    print(minimum_payment(Decimal(\"20.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")))  # -> Decimal(\"20.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 4,
+      "lesson": null
+    }
+  ]
+}

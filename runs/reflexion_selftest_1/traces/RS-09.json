@@ -1,0 +1,64 @@
+{
+  "task_id": "RS-09",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.01\")}]",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-4.99\")}]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]",
+      "expect": "Decimal(\"105.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": \"invalid\"}]",
+      "expect": "RAISES:TypeError",
+      "rule": "Invalid Input"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_3",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-4.00\")}]",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('105.00')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2677,
+    "completion_tokens": 2459
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\nfrom collections import defaultdict\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    balance = opening_balance\n    total_fees = Decimal(\"0.00\")\n    fees_per_day = defaultdict(int)\n    \n    # Loop through each transaction\n    for transaction in transactions:\n        transaction_date = transaction[\"date\"]\n        amount = transaction[\"amount\"]\n        \n        # Update the balance with the transaction\n        balance += amount\n        \n        # Only check for fees on debit transactions\n        if amount < 0:\n            # Check if the balance is below -$5.00 after the debit\n            if balance < Decimal(\"-5.00\") and abs(amount) >= Decimal(\"5.00\"):\n                # Check if we have added fees for this day already\n                if fees_per_day[transaction_date] < 3:\n                    # Apply the fee\n                    total_fees += Decimal(\"35.00\")\n                    fees_per_day[transaction_date] += 1\n\n    # Return total fees with two decimal places\n    return total_fees.quantize(Decimal('0.01'))\n\n# Example tests\nprint(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]))  # -> Decimal(\"70.00\")\nprint(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}]))  # -> Decimal(\"0.00\")\nprint(overdraft_fees(Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 4,
+      "lesson": null
+    }
+  ]
+}

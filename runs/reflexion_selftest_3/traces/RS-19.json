@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-19",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 1), \"withdrawal\")], date(2023, 1, 1)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 1), \"deposit\"), (date(2023, 1, 2), \"login\")], date(2023, 1, 3)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "date(2020, 1, 1), [], date(2023, 1, 1)",
+      "expect": "\"escheat_review\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 1), \"withdrawal\")], date(2023, 1, 2)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 2), \"deposit\")], date(2023, 1, 2)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "date(2020, 1, 1), [(date(2023, 1, 1), \"deposit\")], date(2023, 1, 2)",
+      "expect": "\"active\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2211,
+    "completion_tokens": 2287
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date\n\ndef dormancy_status(account_opened: date, events: list, today: date) -> str:\n    # Define the types of customer-initiated events\n    customer_initiated_events = {\"deposit\", \"withdrawal\", \"transfer\", \"login\", \"contact\"}\n    \n    # Get the last activity date from the events\n    last_activity = account_opened\n    \n    for event_date, event_type in events:\n        # Consider only events dated before or on 'today' and are customer-initiated\n        if event_date <= today and event_type in customer_initiated_events:\n            last_activity = max(last_activity, event_date)\n    \n    # Calculate days inactive\n    days_inactive = (today - last_activity).days\n    \n    # Determine the dormancy status\n    if days_inactive >= 1095:\n        return \"escheat_review\"\n    elif days_inactive >= 365:\n        return \"dormant\"\n    else:\n        return \"active\"\n\n# Example test cases\nif __name__ == \"__main__\":\n    print(dormancy_status(date(2020, 1, 1), [(date(2026, 6, 1), \"deposit\")], date(2026, 11, 25)))  # -> \"active\"\n    print(dormancy_status(date(2020, 1, 1), [(date(2025, 6, 1), \"deposit\"), (date(2026, 10, 1), \"interest\")], date(2026, 11, 25)))  # -> \"dormant\"\n    print(dormancy_status(date(2020, 1, 1), [], date(2026, 11, 25)))  # -> \"escheat_review\"\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

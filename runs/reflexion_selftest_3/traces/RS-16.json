@@ -1,0 +1,163 @@
+{
+  "task_id": "RS-16",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": false,
+  "stop_reason": "max_attempts",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_5",
+      "args": "Decimal(\"0\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}]",
+      "expect": "{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"0.00\")}",
+      "rule": "Rule 6"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"150\"), Decimal(\"100\"), [{\"name\": \"CASH\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"PROMO\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}]",
+      "expect": "{\"CASH\": Decimal(\"0.00\"), \"purchase\": Decimal(\"100.00\"), \"PROMO\": Decimal(\"50.00\"), \"overpayment\": Decimal(\"0.00\")}",
+      "rule": "Rule 1",
+      "reason": "recompute says '{\"CASH\": Decimal(\"50.00\"), \"purchase\": Decimal(\"0.00\"), \"PROMO\": Decimal(\"100.00\"), \"overpayment\": Decimal(\"0.00\")}'"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"100\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}]",
+      "expect": "{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"100.00\"), \"overpayment\": Decimal(\"0.00\")}",
+      "rule": "Boundary Rule 2",
+      "reason": "recompute says '{\"purchase\": Decimal(\"100.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"0.00\")}'"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"101\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}]",
+      "expect": "{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"100.00\"), \"overpayment\": Decimal(\"1.00\")}",
+      "rule": "Boundary Rule 2",
+      "reason": "recompute says '{\"purchase\": Decimal(\"100.00\"), \"cash\": Decimal(\"1.00\"), \"overpayment\": Decimal(\"0.00\")}'"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"99\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}]",
+      "expect": "{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"99.00\")}",
+      "rule": "Boundary Rule 6",
+      "reason": "recompute says '{\"purchase\": Decimal(\"99.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"0.00\")}'"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"-50\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}]",
+      "expect": "{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"-50.00\")}",
+      "rule": "Rule 6",
+      "reason": "recompute says '{\"purchase\": Decimal(\"0.00\"), \"cash\": Decimal(\"0.00\"), \"overpayment\": Decimal(\"0.00\")}'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 4,
+  "usage": {
+    "calls": 9,
+    "prompt_tokens": 13452,
+    "completion_tokens": 4689
+  },
+  "lessons": [
+    "The code broke Rule 2 and Rule 3 by incorrectly allocating payments when the amount was either below or above the `min_payment`. It allocated payments across the balances indiscriminately, failing to respect the order of balances based on the APR for both parts of the payment. To fix this, ensure that when paying off up to `min_payment`, you only allocate to balances starting from the lowest APR, and for amounts exceeding `min_payment`, start from the highest APR, and always keep track of the remaining amounts correctly to prevent over-allocation.",
+    "The code broke Rule 5, which states to never pay more into a balance than what is left on it, leading to incorrect allocations. The approach incorrectly calculated the amounts allocated, not properly adhering to the remaining balance constraints, causing over-allocation in some cases. To fix this, explicitly check the remaining balance for each balance during allocation and adjust the amount to allocate accordingly, ensuring that it does not exceed the actual balance available.",
+    "The code broke Rule 2 because it incorrectly allocated part of the payment above `min_payment` to the lowest APR balances, rather than up to `min_payment` only. To fix this, first ensure that the allocation for payments less than `min_payment` uses the lowest APR balances, and then allocate any remaining payment above `min_payment` to the highest APR balances. Additionally, make sure the total allocation does not exceed each balance's available amount and return the correct overpayment value by correctly calculating any unallocated payment."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\n\ndef allocate_payment(payment: Decimal, min_payment: Decimal, balances: list) -> dict:\n    allocation = {balance['name']: Decimal('0.00') for balance in balances}\n    allocation['overpayment'] = Decimal('0.00')\n\n    if payment < min_payment:\n        # Allocate payment strictly following the lowest APR rule\n        sorted_balances = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n        remaining_payment = payment\n        \n        for balance in sorted_balances:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], remaining_payment)\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n    else:\n        # Allocate min_payment first then remaining\n        sorted_balances_low = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n        remaining_payment = payment\n        \n        # First allocate up to min_payment\n        for balance in sorted_balances_low:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], min(remaining_payment, min_payment))\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n        \n        # Then allocate the remainder to highest APR\n        if remaining_payment > 0:\n            sorted_balances_high = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))\n            \n            for balance in sorted_balances_high:\n                if remaining_payment <= 0:\n                    break\n                amount_to_allocate = min(balance['balance'], remaining_payment)\n                allocation[balance['name']] += amount_to_allocate\n                remaining_payment -= amount_to_allocate\n\n    # If there's any remaining payment, it's considered overpayment\n    allocation['overpayment'] = max(remaining_payment, Decimal('0.00'))\n\n    return {name: round(amount, 2) for name, amount in allocation.items()}\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "allocate_payment(Decimal(\"300\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('0.00'), 'cash': Decimal('200.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}, got {'purchase': Decimal('100.00'), 'cash': Decimal('100.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}",
+          "source": "visible"
+        },
+        {
+          "name": "visible_2",
+          "call": "allocate_payment(Decimal(\"4000\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('1000.00'), 'cash': Decimal('500.00'), 'promo': Decimal('2000.00'), 'overpayment': Decimal('500.00')}, got {'purchase': Decimal('1100.00'), 'cash': Decimal('600.00'), 'promo': Decimal('2100.00'), 'overpayment': Decimal('200.00')}",
+          "source": "visible"
+        }
+      ],
+      "error": null,
+      "self_passed": 1,
+      "self_total": 1,
+      "lesson": "The code broke Rule 2 and Rule 3 by incorrectly allocating payments when the amount was either below or above the `min_payment`. It allocated payments across the balances indiscriminately, failing to respect the order of balances based on the APR for both parts of the payment. To fix this, ensure that when paying off up to `min_payment`, you only allocate to balances starting from the lowest APR, and for amounts exceeding `min_payment`, start from the highest APR, and always keep track of the remaining amounts correctly to prevent over-allocation."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\n\ndef allocate_payment(payment: Decimal, min_payment: Decimal, balances: list) -> dict:\n    allocation = {balance['name']: Decimal('0.00') for balance in balances}\n    allocation['overpayment'] = Decimal('0.00')\n\n    remaining_payment = payment\n    \n    # Part 1: Allocate up to min_payment to lowest APR balances\n    if payment < min_payment:\n        sorted_balances = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], remaining_payment)\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n    else:\n        # Allocate the min_payment using the lowest APR balances\n        sorted_balances_low = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances_low:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], min(remaining_payment, min_payment))\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n        # Part 2: Allocate the remaining payment to highest APR balances\n        if remaining_payment > 0:\n            sorted_balances_high = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))\n\n            for balance in sorted_balances_high:\n                if remaining_payment <= 0:\n                    break\n                amount_to_allocate = min(balance['balance'], remaining_payment)\n                allocation[balance['name']] += amount_to_allocate\n                remaining_payment -= amount_to_allocate\n\n    # If there's any remaining payment, it's considered overpayment\n    allocation['overpayment'] = max(remaining_payment, Decimal('0.00'))\n\n    return {name: round(amount, 2) for name, amount in allocation.items()}\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "allocate_payment(Decimal(\"300\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('0.00'), 'cash': Decimal('200.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}, got {'purchase': Decimal('100.00'), 'cash': Decimal('100.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}",
+          "source": "visible"
+        },
+        {
+          "name": "visible_2",
+          "call": "allocate_payment(Decimal(\"4000\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('1000.00'), 'cash': Decimal('500.00'), 'promo': Decimal('2000.00'), 'overpayment': Decimal('500.00')}, got {'purchase': Decimal('1100.00'), 'cash': Decimal('600.00'), 'promo': Decimal('2100.00'), 'overpayment': Decimal('200.00')}",
+          "source": "visible"
+        }
+      ],
+      "error": null,
+      "self_passed": 1,
+      "self_total": 1,
+      "lesson": "The code broke Rule 5, which states to never pay more into a balance than what is left on it, leading to incorrect allocations. The approach incorrectly calculated the amounts allocated, not properly adhering to the remaining balance constraints, causing over-allocation in some cases. To fix this, explicitly check the remaining balance for each balance during allocation and adjust the amount to allocate accordingly, ensuring that it does not exceed the actual balance available."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal\n\ndef allocate_payment(payment: Decimal, min_payment: Decimal, balances: list) -> dict:\n    allocation = {balance['name']: Decimal('0.00') for balance in balances}\n    allocation['overpayment'] = Decimal('0.00')\n\n    remaining_payment = payment\n    \n    # Part 1: Allocate up to min_payment to lowest APR balances\n    if payment < min_payment:\n        # Allocate using the lowest APR balances only\n        sorted_balances = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], remaining_payment)\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n    else:\n        # Allocate the min_payment using the lowest APR balances\n        sorted_balances_low = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances_low:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], min(remaining_payment, min_payment))\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n        # Part 2: Allocate anything above min_payment to highest APR balances\n        if remaining_payment > 0:\n            sorted_balances_high = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))\n\n            for balance in sorted_balances_high:\n                if remaining_payment <= 0:\n                    break\n                amount_to_allocate = min(balance['balance'], remaining_payment)\n                allocation[balance['name']] += amount_to_allocate\n                remaining_payment -= amount_to_allocate\n\n    # If there's any remaining payment, it's considered overpayment\n    allocation['overpayment'] = max(remaining_payment, Decimal('0.00'))\n\n    # Round to two decimal places\n    return {name: round(amount, 2) for name, amount in allocation.items()}\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "allocate_payment(Decimal(\"300\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('0.00'), 'cash': Decimal('200.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}, got {'purchase': Decimal('100.00'), 'cash': Decimal('100.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}",
+          "source": "visible"
+        },
+        {
+          "name": "visible_2",
+          "call": "allocate_payment(Decimal(\"4000\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('1000.00'), 'cash': Decimal('500.00'), 'promo': Decimal('2000.00'), 'overpayment': Decimal('500.00')}, got {'purchase': Decimal('1100.00'), 'cash': Decimal('600.00'), 'promo': Decimal('2100.00'), 'overpayment': Decimal('200.00')}",
+          "source": "visible"
+        }
+      ],
+      "error": null,
+      "self_passed": 1,
+      "self_total": 1,
+      "lesson": "The code broke Rule 2 because it incorrectly allocated part of the payment above `min_payment` to the lowest APR balances, rather than up to `min_payment` only. To fix this, first ensure that the allocation for payments less than `min_payment` uses the lowest APR balances, and then allocate any remaining payment above `min_payment` to the highest APR balances. Additionally, make sure the total allocation does not exceed each balance's available amount and return the correct overpayment value by correctly calculating any unallocated payment."
+    },
+    {
+      "n": 4,
+      "code": "from decimal import Decimal\n\ndef allocate_payment(payment: Decimal, min_payment: Decimal, balances: list) -> dict:\n    allocation = {balance['name']: Decimal('0.00') for balance in balances}\n    allocation['overpayment'] = Decimal('0.00')\n\n    remaining_payment = payment\n\n    # Part 1: Allocate up to min_payment to lowest APR balances\n    if remaining_payment < min_payment:\n        # Allocate using the lowest APR balances only\n        sorted_balances = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], remaining_payment)\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n    else:\n        # Allocate the min_payment using the lowest APR balances\n        sorted_balances_low = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n\n        for balance in sorted_balances_low:\n            if remaining_payment <= 0:\n                break\n            amount_to_allocate = min(balance['balance'], min(remaining_payment, min_payment))\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n        # Part 2: Allocate anything above min_payment to highest APR balances\n        if remaining_payment > 0:\n            sorted_balances_high = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))\n\n            for balance in sorted_balances_high:\n                if remaining_payment <= 0:\n                    break\n                amount_to_allocate = min(balance['balance'], remaining_payment)\n                allocation[balance['name']] += amount_to_allocate\n                remaining_payment -= amount_to_allocate\n\n    # If there's any remaining payment, it's considered overpayment\n    allocation['overpayment'] = max(remaining_payment, Decimal('0.00'))\n\n    # Round to two decimal places\n    return {name: round(amount, 2) for name, amount in allocation.items()}\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "allocate_payment(Decimal(\"300\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('0.00'), 'cash': Decimal('200.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}, got {'purchase': Decimal('100.00'), 'cash': Decimal('100.00'), 'promo': Decimal('100.00'), 'overpayment': Decimal('0.00')}",
+          "source": "visible"
+        },
+        {
+          "name": "visible_2",
+          "call": "allocate_payment(Decimal(\"4000\"), Decimal(\"100\"), [{\"name\": \"purchase\", \"apr\": Decimal(\"20\"), \"balance\": Decimal(\"1000\")}, {\"name\": \"cash\", \"apr\": Decimal(\"25\"), \"balance\": Decimal(\"500\")}, {\"name\": \"promo\", \"apr\": Decimal(\"0\"), \"balance\": Decimal(\"2000\")}])",
+          "message": "expected {'purchase': Decimal('1000.00'), 'cash': Decimal('500.00'), 'promo': Decimal('2000.00'), 'overpayment': Decimal('500.00')}, got {'purchase': Decimal('1100.00'), 'cash': Decimal('600.00'), 'promo': Decimal('2100.00'), 'overpayment': Decimal('200.00')}",
+          "source": "visible"
+        }
+      ],
+      "error": null,
+      "self_passed": 1,
+      "self_total": 1,
+      "lesson": null
+    }
+  ]
+}

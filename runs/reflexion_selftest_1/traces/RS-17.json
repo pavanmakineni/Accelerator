@@ -1,0 +1,58 @@
+{
+  "task_id": "RS-17",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "\"invalid_reason\", date(2026, 1, 1), date(2026, 2, 1)",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "\"fraud\", date(2026, 1, 1), date(2025, 12, 31)",
+      "expect": "False",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_3",
+      "args": "\"not_received\", date(2026, 1, 1), date(2026, 5, 1), date(2026, 1, 15)",
+      "expect": "True",
+      "rule": "Rule 4"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_4",
+      "args": "\"not_received\", date(2026, 1, 1), date(2026, 6, 30), date(2025, 12, 31)",
+      "expect": "False",
+      "rule": "Rule 4",
+      "reason": "recompute says 'True'"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1888,
+    "completion_tokens": 1651
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef chargeback_window_open(reason: str, transaction_date: date, dispute_date: date, expected_delivery_date=None) -> bool:\n    # Step 1: Validate the reason\n    if reason not in [\"fraud\", \"not_received\", \"duplicate\"]:\n        raise ValueError(\"Invalid reason for chargeback\")\n\n    # Step 2: Check if dispute_date is before transaction_date\n    if dispute_date < transaction_date:\n        return False\n\n    # Step 3: Handle \"fraud\" and \"duplicate\" reasons\n    if reason in [\"fraud\", \"duplicate\"]:\n        return dispute_date <= transaction_date + timedelta(days=120)\n\n    # Step 4: Handle \"not_received\" reason\n    if reason == \"not_received\":\n        if expected_delivery_date and expected_delivery_date > transaction_date:\n            effective_date = expected_delivery_date\n        else:\n            effective_date = transaction_date\n        \n        # Calculate the end of the chargeback window (540 days after transaction_date)\n        end_of_window = transaction_date + timedelta(days=540)\n\n        # Check if the dispute_date is within the limits\n        return effective_date <= dispute_date <= end_of_window\n\n    return False  # Fallback (should not be reached due to previous validation)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 3,
+      "self_total": 3,
+      "lesson": null
+    }
+  ]
+}
