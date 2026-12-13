@@ -1,0 +1,65 @@
+{
+  "task_id": "RS-06",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "\"123456789012\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "\"1234567890123\"",
+      "expect": "\"123456******3\"",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "\"12345678901234567890\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "\"4111#11111111111\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "\"4444-3333-2222-1111\"",
+      "expect": "\"444433******1111\"",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1396,
+    "completion_tokens": 1475
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def mask_pan(pan: str) -> str:\n    # Strip leading and trailing whitespace\n    pan = pan.strip()\n\n    # Validate characters and count digits\n    digit_count = 0\n    for char in pan:\n        if char.isdigit():\n            digit_count += 1\n        elif char not in ' -':\n            raise ValueError(\"Invalid character in card number.\")\n\n    # Check the number of digits\n    if not (13 <= digit_count <= 19):\n        raise ValueError(\"Number of digits must be between 13 and 19.\")\n\n    # Masking logic\n    masked_pan = []\n    digit_index = 0\n\n    for char in pan:\n        if char.isdigit():\n            if digit_index < 6 or digit_index >= digit_count - 4:\n                masked_pan.append(char)\n            else:\n                masked_pan.append('*')\n            digit_index += 1\n        else:\n            masked_pan.append(char)\n\n    return ''.join(masked_pan)\n\n# Example usage (for verification)\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))  # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))  # -> \"4111 11** **** 1111\"\n    # The following line is expected to raise a ValueError.\n    # print(mask_pan(\"4111a11111111111\"))\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "task_id": "RS-02",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"50.00\"), Decimal(\"20.00\"), 0, False",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"0.00\"), Decimal(\"10.00\"), 5, False",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"100.00\"), Decimal(\"99.00\"), 3, False",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"100.00\"), Decimal(\"98.00\"), 3, False",
+      "expect": "Decimal(\"30.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"40.00\"), Decimal(\"0.00\"), 5, True",
+      "expect": "Decimal(\"41.00\")",
+      "rule": "Rule 4"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_6",
+      "args": "Decimal(\"25.00\"), Decimal(\"0.00\"), 5, False",
+      "expect": "Decimal(\"25.00\")",
+      "rule": "Rule 5",
+      "reason": "recompute says \"Decimal('30.00')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 2,
+  "usage": {
+    "calls": 5,
+    "prompt_tokens": 3645,
+    "completion_tokens": 2127
+  },
+  "lessons": [
+    "The code broke Rule 4, which states that the fee should be $41.00 if the customer was late in any of the prior 6 billing cycles. The current implementation incorrectly allows the fee to be capped at `min_payment_due`, resulting in returning $40.00 instead of the correct $41.00 when the minimum due is greater than the fee. To fix this, you should remove the check that caps the fee at `min_payment_due`, ensuring that the calculated fee is correctly returned according to the late fee rules. DISTRUST: self_5"
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\n\ndef late_fee(min_payment_due: Decimal, amount_paid: Decimal, days_late: int, late_in_prior_6_cycles: bool) -> Decimal:\n    if days_late <= 0 or min_payment_due <= 0:\n        return Decimal(\"0.00\")\n\n    shortfall = min_payment_due - amount_paid\n    if shortfall <= 1:\n        return Decimal(\"0.00\")\n\n    fee = Decimal(\"30.00\")\n    if late_in_prior_6_cycles:\n        fee = Decimal(\"41.00\")\n\n    if fee > min_payment_due:\n        return min_payment_due\n    \n    return fee.quantize(Decimal(\"0.01\"))\n\n# Example Test Cases\nif __name__ == \"__main__\":\n    print(late_fee(Decimal(\"35.00\"), Decimal(\"0.00\"), 5, False))  # -> Decimal(\"30.00\")\n    print(late_fee(Decimal(\"50.00\"), Decimal(\"0.00\"), 5, True))   # -> Decimal(\"41.00\")\n    print(late_fee(Decimal(\"35.00\"), Decimal(\"35.00\"), 5, False)) # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [
+        {
+          "name": "self_5",
+          "call": "late_fee(Decimal(\"40.00\"), Decimal(\"0.00\"), 5, True)",
+          "message": "expected Decimal('41.00'), got Decimal('40.00')",
+          "source": "self"
+        }
+      ],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 5,
+      "lesson": "The code broke Rule 4, which states that the fee should be $41.00 if the customer was late in any of the prior 6 billing cycles. The current implementation incorrectly allows the fee to be capped at `min_payment_due`, resulting in returning $40.00 instead of the correct $41.00 when the minimum due is greater than the fee. To fix this, you should remove the check that caps the fee at `min_payment_due`, ensuring that the calculated fee is correctly returned according to the late fee rules. DISTRUST: self_5"
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\n\ndef late_fee(min_payment_due: Decimal, amount_paid: Decimal, days_late: int, late_in_prior_6_cycles: bool) -> Decimal:\n    if days_late <= 0 or min_payment_due <= 0:\n        return Decimal(\"0.00\")\n\n    shortfall = min_payment_due - amount_paid\n    if shortfall <= 1:\n        return Decimal(\"0.00\")\n\n    fee = Decimal(\"30.00\")\n    if late_in_prior_6_cycles:\n        fee = Decimal(\"41.00\")\n\n    # Remove the cap at min_payment_due to adhere to the rules properly\n    return fee.quantize(Decimal(\"0.01\"))\n\n# Example Test Cases\nif __name__ == \"__main__\":\n    print(late_fee(Decimal(\"35.00\"), Decimal(\"0.00\"), 5, False))  # -> Decimal(\"30.00\")\n    print(late_fee(Decimal(\"50.00\"), Decimal(\"0.00\"), 5, True))   # -> Decimal(\"41.00\")\n    print(late_fee(Decimal(\"35.00\"), Decimal(\"35.00\"), 5, False)) # -> Decimal(\"0.00\")\n    print(late_fee(Decimal(\"40.00\"), Decimal(\"0.00\"), 5, True))   # -> Decimal(\"41.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 5,
+      "self_total": 5,
+      "lesson": null
+    }
+  ]
+}

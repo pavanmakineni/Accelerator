@@ -1,0 +1,29 @@
+{
+  "task_id": "RS-04",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 2,
+    "prompt_tokens": 1246,
+    "completion_tokens": 954
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef provisional_credit_deadline(notice_date: date, first_deposit_date: date, holidays: set) -> date:\n    # Determine the deadline period based on whether the account is new or not\n    if first_deposit_date is None or (notice_date - first_deposit_date).days > 30:\n        deadline_days = 10\n    else:\n        deadline_days = 20\n    \n    current_date = notice_date\n    business_days_counted = 0\n    \n    while business_days_counted < deadline_days:\n        current_date += timedelta(days=1)  # Move to the next day\n        # Check if current_date is a business day\n        if current_date.weekday() < 5 and current_date not in holidays:  # Weekday is 0-6, Mon-Sun\n            business_days_counted += 1\n    \n    return current_date\n\n# Example usage\nif __name__ == \"__main__\":\n    print(provisional_credit_deadline(date(2026, 11, 25), date(2020, 1, 1), {date(2026, 11, 26)}))  # -> date(2026, 12, 10)\n    print(provisional_credit_deadline(date(2026, 11, 25), date(2026, 11, 10), {date(2026, 11, 26)}))  # -> date(2026, 12, 24)\n    print(provisional_credit_deadline(date(2026, 11, 25), None, {date(2026, 11, 26)}))  # -> date(2026, 12, 10)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

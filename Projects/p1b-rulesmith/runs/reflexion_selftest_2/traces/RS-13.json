@@ -1,0 +1,68 @@
+{
+  "task_id": "RS-13",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "[(date(2026, 11, 2), Decimal(\"-1.00\"))], 2026, 11",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 4"
+    },
+    {
+      "name": "self_2",
+      "args": "[(date(2026, 11, 2), Decimal(\"-1.01\"))], 2026, 11",
+      "expect": "Decimal(\"0.99\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_3",
+      "args": "[(date(2026, 11, 2), Decimal(\"-1.50\"))], 2026, 11",
+      "expect": "Decimal(\"0.50\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_4",
+      "args": "[(date(2026, 11, 2), Decimal(\"-99.99\"))], 2026, 11",
+      "expect": "Decimal(\"0.01\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_5",
+      "args": "[(date(2026, 11, 2), Decimal(\"-100.00\"))], 2026, 11",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 5"
+    },
+    {
+      "name": "self_6",
+      "args": "[(date(2026, 11, 2), Decimal(\"-50.00\")), (date(2026, 11, 3), Decimal(\"-60.00\"))], 2026, 11",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 5"
+    }
+  ],
+  "self_tests_dropped": [],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1979,
+    "completion_tokens": 1786
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal(\"0.00\")\n    cap = Decimal(\"100.00\")\n    \n    for trans_date, amount in transactions:\n        if trans_date.year == year and trans_date.month == month and amount < 0:\n            absolute_amount = abs(amount)  # Debits are negative\n            if absolute_amount % 1 != 0:  # Only process if it's not a whole dollar\n                round_up_amount = Decimal(1) - (absolute_amount % 1)\n                total_saved += round_up_amount\n    \n    # Do not exceed the cap of $100.00\n    if total_saved > cap:\n        total_saved = cap\n    \n    # Return the result rounded to two decimal places\n    return total_saved.quantize(Decimal(\"0.01\"))\n\n# Example usage (uncomment to test)\n# print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), \n#                       (date(2026, 11, 3), Decimal(\"-4.00\")), \n#                       (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n\n# print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n\n# print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 6,
+      "self_total": 6,
+      "lesson": null
+    }
+  ]
+}

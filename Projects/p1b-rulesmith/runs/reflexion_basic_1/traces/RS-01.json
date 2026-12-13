@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-01",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 430,
+    "completion_tokens": 262
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Rule 2: If amount is zero or negative, return 0.00\n    if amount <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    # Rule 3: If merchant is in the US, return 0.00\n    if merchant_country.upper() == \"US\":\n        return Decimal(\"0.00\")\n    \n    # Calculate fee based on transaction type\n    if is_atm:\n        # Rule 5: ATM withdrawal fee calculation\n        fee = Decimal(\"3.00\") + (Decimal(\"0.01\") * amount)\n    else:\n        # Rule 4: Purchase fee calculation\n        fee = Decimal(\"0.03\") * amount\n        \n        # Rule 6: Check for Voyager card tier to apply fee waiver\n        if card_tier.lower() == \"voyager\":\n            fee = Decimal(\"0.00\")\n    \n    # Round the fee to two decimal places, rounding halves up\n    fee = fee.quantize(Decimal('0.01'), rounding=ROUND_UP)\n    \n    return fee\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

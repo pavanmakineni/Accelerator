@@ -1,0 +1,29 @@
+{
+  "task_id": "RS-03",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 2,
+    "prompt_tokens": 1081,
+    "completion_tokens": 660
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef add_business_days(start: date, n: int, holidays: set) -> date:\n    if n < 0:\n        raise ValueError(\"Number of business days cannot be negative.\")\n    \n    # Determine the first day to consider\n    current_date = start + timedelta(days=1)\n    \n    if n == 0:\n        while current_date in holidays or current_date.weekday() >= 5:\n            current_date += timedelta(days=1)\n        return current_date\n    \n    business_days_added = 0\n    \n    while business_days_added < n:\n        if current_date not in holidays and current_date.weekday() < 5:  # Monday to Friday\n            business_days_added += 1\n        if business_days_added < n:  # Only move to the next day if we still need more business days\n            current_date += timedelta(days=1)\n    \n    return current_date\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

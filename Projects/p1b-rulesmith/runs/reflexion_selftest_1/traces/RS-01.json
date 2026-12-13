@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-01",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"-50.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"100.00\"), \"classic\", False, \"us\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"99.99\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"2.99\")",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"100.01\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"3.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"100.00\"), \"Voyager\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 6",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1872,
+    "completion_tokens": 1702
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Ensure the amount is rounded to 2 decimal places\n    amount = amount.quantize(Decimal(\"0.01\"), rounding=ROUND_UP)\n\n    # Rule 2: Check for zero or negative amount\n    if amount <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    # Rule 3: Check if merchant country is \"US\"\n    if merchant_country.lower() == \"us\":\n        return Decimal(\"0.00\")\n    \n    # Calculate the fee based on card type and usage\n    if is_atm:\n        # Rule 5: ATM withdrawal fee calculation\n        fee = Decimal(\"3.00\") + (amount * Decimal(\"0.01\"))\n    else:\n        # Rule 4: Purchase fee calculation\n        fee = amount * Decimal(\"0.03\")\n        # Rule 6: Voyager tier exemption for purchases\n        if card_tier.lower() == \"voyager\":\n            fee = Decimal(\"0.00\")\n\n    # Round the fee to 2 decimal places, rounding up for halves\n    fee = fee.quantize(Decimal(\"0.01\"), rounding=ROUND_UP)\n    \n    return fee\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

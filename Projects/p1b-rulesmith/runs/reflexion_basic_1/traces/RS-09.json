@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-09",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 540,
+    "completion_tokens": 446
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    total_fees = Decimal(\"0.00\")\n    daily_fees = {}\n    current_balance = opening_balance\n\n    for transaction in transactions:\n        transaction_date = transaction[\"date\"]\n        transaction_amount = transaction[\"amount\"]\n\n        # Update current balance with the transaction\n        current_balance += transaction_amount\n\n        # If this is a debit, check for overdraft fees\n        if transaction_amount < Decimal(\"0.00\"):\n            if current_balance < Decimal(\"-5.00\") and abs(transaction_amount) >= Decimal(\"5.00\"):\n                # Check how many fees have already been charged today\n                fee_count = daily_fees.get(transaction_date, 0)\n                \n                if fee_count < 3:  # limit to 3 fees per day\n                    total_fees += Decimal(\"35.00\")\n                    daily_fees[transaction_date] = fee_count + 1\n    \n    return total_fees.quantize(Decimal(\"0.01\"))\n\n# Example usage\nif __name__ == \"__main__\":\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]))\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}]))\n    print(overdraft_fees(Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]))\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

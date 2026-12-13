@@ -1,0 +1,41 @@
+{
+  "task_id": "RS-06",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2022,
+    "completion_tokens": 828
+  },
+  "lessons": [
+    "The code broke Rule 5, which states that spaces and hyphens must stay exactly where they were. The issue arose because the masked card number was constructed without properly managing the index for the original masked_pan list after stripping whitespace, resulting in leading spaces being added to the output. To fix this, ensure the masked digits are inserted into the masked_pan correctly without altering the order or quantity of non-digit characters from the original input."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def mask_pan(pan: str) -> str:\n    # Strip leading and trailing whitespace\n    pan = pan.strip()\n    \n    # Validate and prepare the digits\n    digits = []\n    masked_pan = []\n    \n    for char in pan:\n        if char.isdigit():\n            digits.append(char)\n        elif char in (' ', '-'):\n            masked_pan.append(char)\n        else:\n            raise ValueError(\"Invalid character found in PAN\")\n    \n    # Check the digit count\n    if not (13 <= len(digits) <= 19):\n        raise ValueError(\"PAN must contain between 13 and 19 digits\")\n\n    # Keep the first 6 and last 4 digits\n    first_six = digits[:6]\n    last_four = digits[-4:]\n    \n    masked_digits = ['*'] * (len(digits) - 10)  # Mask the digits in between\n    final_digits = first_six + masked_digits + last_four\n    \n    # Replace digits in the masked_pan based on the original input\n    digit_index = 0\n    for char in pan:\n        if char.isdigit():\n            masked_pan.append(final_digits[digit_index])\n            digit_index += 1\n        else:\n            masked_pan.append(char)\n    \n    return ''.join(masked_pan)\n\n# Example usage\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))       # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))    # -> \"4111 11** **** 1111\"\n    # Uncomment the following line to see the ValueError\n    # print(mask_pan(\"4111a11111111111\"))     # -> ValueError is raised\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "mask_pan(\"4111 1111 1111 1111\")",
+          "message": "expected '4111 11** **** 1111', got '   4111 11** **** 1111'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 5, which states that spaces and hyphens must stay exactly where they were. The issue arose because the masked card number was constructed without properly managing the index for the original masked_pan list after stripping whitespace, resulting in leading spaces being added to the output. To fix this, ensure the masked digits are inserted into the masked_pan correctly without altering the order or quantity of non-digit characters from the original input."
+    },
+    {
+      "n": 2,
+      "code": "def mask_pan(pan: str) -> str:\n    # Strip leading and trailing whitespace\n    pan = pan.strip()\n    \n    # Validate the input and gather digits\n    digits = []\n    masked_pan = list(pan)  # Initialize masked_pan as a list to modify later\n\n    for char in pan:\n        if char.isdigit():\n            digits.append(char)\n        elif char not in (' ', '-'):\n            raise ValueError(\"Invalid character found in PAN\")\n    \n    # Check the digit count\n    if not (13 <= len(digits) <= 19):\n        raise ValueError(\"PAN must contain between 13 and 19 digits\")\n\n    # Keep the first 6 and last 4 digits\n    first_six = digits[:6]\n    last_four = digits[-4:]\n    \n    masked_digits = ['*'] * (len(digits) - 10)  # Mask the digits in between\n    final_digits = first_six + masked_digits + last_four\n\n    # Replace the digits in masked_pan based on the original input\n    digit_index = 0\n    for i in range(len(masked_pan)):\n        if masked_pan[i].isdigit():\n            masked_pan[i] = final_digits[digit_index]\n            digit_index += 1\n    \n    return ''.join(masked_pan)\n\n# Example usage\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))       # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))    # -> \"4111 11** **** 1111\"\n    # Uncomment the following line to see the ValueError\n    # print(mask_pan(\"4111a11111111111\"))     # -> ValueError is raised\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

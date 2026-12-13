@@ -1,0 +1,110 @@
+{
+  "task_id": "RS-18",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"100.00\"), \"ABC\"",
+      "expect": "RAISES:ValueError",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"0.00\"), \"USD\"",
+      "expect": "\"0.00 USD\"",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"0.00\"), \"JPY\"",
+      "expect": "\"0 JPY\"",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"1234.5\"), \"uSd\"",
+      "expect": "\"1,234.50 USD\"",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"1234567.891\"), \"InR\"",
+      "expect": "\"12,34,567.89 INR\"",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"2.675\"), \"USD\"",
+      "expect": "\"2.68 USD\"",
+      "rule": "",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 3,
+  "usage": {
+    "calls": 7,
+    "prompt_tokens": 6100,
+    "completion_tokens": 2964
+  },
+  "lessons": [
+    "The code broke Rule 3 by failing to include decimal points for currencies with decimal places (like JPY) when formatting the output string, and it also overlooked Rule 3 in the case of INR by not including the decimal point in the formatted output. Specifically, when the amount has zero decimal places, the formatting string should avoid showing a decimal point, while it should still round and display two decimal places for currencies like JPY correctly. To fix this, ensure that for currencies with decimal places, the formatting string always includes the required decimal places, even when the amount is an integer.",
+    "The code broke Rule 4, which specifies that currencies with zero decimal places should not display a decimal point. In the case of JPY, the amount was formatted as '1235 JPY' instead of '1,235 JPY' because the grouping was not applied to zero-decimal currency amounts. To fix this, ensure that the formatting for amounts with zero decimal places applies the appropriate thousand separators while omitting the decimal point altogether."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    currency_decimals = {\n        'USD': 2,\n        'EUR': 2,\n        'GBP': 2,\n        'INR': 2,\n        'JPY': 0,\n        'KRW': 0,\n        'BHD': 3,\n        'KWD': 3\n    }\n\n    if currency not in currency_decimals:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_decimals[currency]\n    \n    # Round the amount to the specified decimal places\n    amount = amount.quantize(Decimal('1.' + '0' * decimal_places), rounding=ROUND_HALF_UP)\n\n    # Convert the amount to string for formatting\n    amount_str = f\"{amount:,.{decimal_places}f}\" if decimal_places > 0 else f\"{amount:.0f}\"\n\n    # Special case for INR formatting\n    if currency == 'INR':\n        # Split the amount into whole and decimal parts\n        whole_part, _ = str(amount).split('.')\n        \n        # Applying Indian grouping\n        last_three = whole_part[-3:]  # last three digits\n        rest = whole_part[:-3]  # the rest of the digits\n        if rest:\n            grouped = ','.join([rest[i:i + 2] for i in range(0, len(rest), 2)])\n            amount_str = f\"{grouped},{last_three}\"\n        else:\n            amount_str = last_three\n\n    final_result = f\"{amount_str} {currency}\"\n    \n    # Handle negative amounts\n    if amount < 0 and final_result[0] != '-':\n        final_result = f\"-{final_result}\"\n    elif amount == 0:\n        final_result = f\"0.{'0' * decimal_places} {currency}\"\n\n    return final_result\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "format_amount(Decimal(\"1234.5\"), \"JPY\")",
+          "message": "expected '1,235 JPY', got '1235 JPY'"
+        },
+        {
+          "name": "visible_3",
+          "call": "format_amount(Decimal(\"1234567.891\"), \"INR\")",
+          "message": "expected '12,34,567.89 INR', got '12,34,567 INR'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 by failing to include decimal points for currencies with decimal places (like JPY) when formatting the output string, and it also overlooked Rule 3 in the case of INR by not including the decimal point in the formatted output. Specifically, when the amount has zero decimal places, the formatting string should avoid showing a decimal point, while it should still round and display two decimal places for currencies like JPY correctly. To fix this, ensure that for currencies with decimal places, the formatting string always includes the required decimal places, even when the amount is an integer."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    currency_decimals = {\n        'USD': 2,\n        'EUR': 2,\n        'GBP': 2,\n        'INR': 2,\n        'JPY': 0,\n        'KRW': 0,\n        'BHD': 3,\n        'KWD': 3\n    }\n\n    if currency not in currency_decimals:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_decimals[currency]\n    \n    # Round the amount to the specified decimal places\n    amount = amount.quantize(Decimal('1.' + '0' * decimal_places), rounding=ROUND_HALF_UP)\n\n    # Convert the amount to string for formatting\n    if decimal_places > 0:\n        amount_str = f\"{amount:,.{decimal_places}f}\"\n    else:\n        amount_str = f\"{amount:.0f}\"\n\n    # Special case for INR formatting\n    if currency == 'INR':\n        # Split the amount into whole and decimal parts\n        whole_part, decimal_part = str(amount).split('.')\n        # Applying Indian grouping\n        last_three = whole_part[-3:]  # last three digits\n        rest = whole_part[:-3]  # the rest of the digits\n        if rest:\n            grouped = ','.join([rest[i:i + 2] for i in range(0, len(rest), 2)])\n            amount_str = f\"{grouped},{last_three}\"\n        else:\n            amount_str = last_three\n        \n        if decimal_places > 0:\n            # Append the decimal part if there are decimal places\n            amount_str += f\".{decimal_part}\"\n\n    final_result = f\"{amount_str} {currency}\"\n    \n    # Handle negative amounts\n    if amount < 0:\n        final_result = f\"-{final_result.lstrip('-')}\"\n    elif amount == 0:\n        final_result = f\"0.{'0' * decimal_places} {currency}\"\n\n    return final_result\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "format_amount(Decimal(\"1234.5\"), \"JPY\")",
+          "message": "expected '1,235 JPY', got '1235 JPY'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 4, which specifies that currencies with zero decimal places should not display a decimal point. In the case of JPY, the amount was formatted as '1235 JPY' instead of '1,235 JPY' because the grouping was not applied to zero-decimal currency amounts. To fix this, ensure that the formatting for amounts with zero decimal places applies the appropriate thousand separators while omitting the decimal point altogether."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    currency_decimals = {\n        'USD': 2,\n        'EUR': 2,\n        'GBP': 2,\n        'INR': 2,\n        'JPY': 0,\n        'KRW': 0,\n        'BHD': 3,\n        'KWD': 3\n    }\n\n    if currency not in currency_decimals:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_decimals[currency]\n    \n    # Round the amount to the specified decimal places\n    amount = amount.quantize(Decimal('1.' + '0' * decimal_places), rounding=ROUND_HALF_UP)\n\n    # Handle negative amounts\n    is_negative = amount < 0\n    if is_negative:\n        amount = -amount\n\n    # Convert the amount to string for formatting\n    if decimal_places > 0:\n        amount_str = f\"{amount:,.{decimal_places}f}\"\n    else:\n        amount_str = f\"{amount:,.0f}\"\n\n    # Special case for INR formatting\n    if currency == 'INR':\n        whole_part, decimal_part = str(amount).split('.')\n        last_three = whole_part[-3:]  # last three digits\n        rest = whole_part[:-3]  # the rest of the digits\n        if rest:\n            grouped = ','.join([rest[i:i + 2] for i in range(0, len(rest), 2)])\n            amount_str = f\"{grouped},{last_three}\"  # Indian grouping applied\n        else:\n            amount_str = last_three\n\n        if decimal_places > 0:\n            amount_str += f\".{decimal_part}\"\n\n    final_result = f\"{amount_str} {currency}\"\n\n    # Preserve the negative sign if necessary and handle zero case\n    if is_negative and amount != 0:\n        final_result = f\"-{final_result}\"\n    elif amount == 0:\n        final_result = f\"0.{'0' * decimal_places} {currency}\"\n\n    return final_result\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

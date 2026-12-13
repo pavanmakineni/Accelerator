@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-14",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 367,
+    "completion_tokens": 329
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef minimum_payment(new_balance: Decimal, interest_charged: Decimal, fees_charged: Decimal, past_due: Decimal) -> Decimal:\n    # Rule 1: If new_balance is zero or negative, the minimum payment is $0.00\n    if new_balance <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n\n    # Rule 2: Start with 1% of new_balance, plus interest_charged, plus fees_charged\n    payment = (new_balance * Decimal(\"0.01\")) + interest_charged + fees_charged\n\n    # Rule 3: If less than $35.00, use $35.00\n    if payment < Decimal(\"35.00\"):\n        payment = Decimal(\"35.00\")\n\n    # Rule 4: Add past_due\n    payment += past_due\n\n    # Rule 5: The minimum payment can never be more than new_balance\n    if payment > new_balance:\n        payment = new_balance\n\n    # Rule 6: Round once at the end to cents, halves up\n    payment = payment.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n    \n    return payment\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

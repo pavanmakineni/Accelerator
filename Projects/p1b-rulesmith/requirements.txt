@@ -1,0 +1,6 @@
+# RuleSmith agent dependencies (the harness and generated solutions use the standard library only)
+# Install: pip install -r requirements.txt   (tested with Python 3.14.4)
+openai==3.67.0            # LLM calls in starter/oneshot.py (ask_llm)
+langgraph==1.3.2          # Reflexion graph in starter/reflexion_graph.py
+langchain-openai==1.8.8   # listed in the README setup; not imported by the code yet
+python-dotenv==1.2.4      # loads OPENAI_API_KEY from .env (starter/oneshot.py)

@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-16",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 696,
+    "completion_tokens": 422
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom typing import List, Dict\n\ndef allocate_payment(payment: Decimal, min_payment: Decimal, balances: List[Dict]) -> Dict[str, Decimal]:\n    # Initialize allocation results and overpayment\n    allocation = {balance['name']: Decimal(\"0.00\") for balance in balances}\n    allocation[\"overpayment\"] = Decimal(\"0.00\")\n    \n    # Separate balances for minimum payment allocation\n    balances_sorted_for_min = sorted(balances, key=lambda x: (x['apr'], balances.index(x)))\n    \n    # Handle minimum payment allocation\n    if payment < min_payment:\n        remaining_payment = payment\n    else:\n        remaining_payment = min_payment\n    \n    for balance in balances_sorted_for_min:\n        if remaining_payment <= 0:\n            break\n        available_balance = balance['balance'] - allocation[balance['name']]\n        amount_to_allocate = min(available_balance, remaining_payment)\n        allocation[balance['name']] += amount_to_allocate\n        remaining_payment -= amount_to_allocate\n\n    # Handle excess payment allocation\n    if payment > min_payment:\n        remaining_payment = payment - min_payment\n        balances_sorted_for_max = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))\n\n        for balance in balances_sorted_for_max:\n            if remaining_payment <= 0:\n                break\n            available_balance = balance['balance'] - allocation[balance['name']]\n            amount_to_allocate = min(available_balance, remaining_payment)\n            allocation[balance['name']] += amount_to_allocate\n            remaining_payment -= amount_to_allocate\n\n    # Calculate overpayment\n    if remaining_payment > 0:\n        allocation['overpayment'] = Decimal(remaining_payment)\n\n    return allocation\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

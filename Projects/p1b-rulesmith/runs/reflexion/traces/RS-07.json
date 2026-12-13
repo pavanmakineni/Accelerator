@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-07",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 408,
+    "completion_tokens": 373
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "import re\n\ndef validate_iban(iban: str) -> bool:\n    if not isinstance(iban, str):\n        return False\n    \n    # Step 1: Remove spaces and convert to upper case\n    iban = iban.replace(\" \", \"\").upper()\n    \n    # Step 2: Check for valid characters (A-Z, 0-9)\n    if not re.match(r'^[A-Z0-9]+$', iban):\n        return False\n    \n    # Step 3: Validate country code and length\n    country_lengths = {\n        'GB': 22, 'DE': 22, 'FR': 27, 'ES': 24, 'IT': 27,\n        'NL': 18, 'IE': 22, 'CH': 21, 'AE': 23, 'SA': 24\n    }\n    \n    country_code = iban[:2]\n    if country_code not in country_lengths or len(iban) != country_lengths[country_code]:\n        return False\n    \n    # Step 4: Check digits at positions 3 and 4\n    if not iban[2:4].isdigit():\n        return False\n    \n    # Step 5: Rearranging and replacing letters with digits\n    rearranged = iban[4:] + iban[:4]\n    rearranged_digits = ''\n    \n    for char in rearranged:\n        if char.isdigit():\n            rearranged_digits += char\n        else:\n            rearranged_digits += str(ord(char) - 55)  # A=10 (ord('A')=65)\n    \n    # Convert to int and check mod 97\n    try:\n        if int(rearranged_digits) % 97 == 1:\n            return True\n    except ValueError:\n        return False\n\n    return False\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

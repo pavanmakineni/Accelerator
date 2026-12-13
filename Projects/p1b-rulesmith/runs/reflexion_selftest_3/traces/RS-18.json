@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-18",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.005\"), \"USD\"",
+      "expect": "\"0.01 USD\"",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"0.004\"), \"EUR\"",
+      "expect": "\"0.00 EUR\"",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"-1234.5\"), \"GBP\"",
+      "expect": "\"-1,234.50 GBP\"",
+      "rule": "Rule 5",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"0.0\"), \"KRW\"",
+      "expect": "\"0 KRW\"",
+      "rule": "Rule 5",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"2000\"), \"eur\"",
+      "expect": "\"2,000.00 EUR\"",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"100.00\"), \"ABC\"",
+      "expect": "RAISES:ValueError",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1769,
+    "completion_tokens": 1734
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    \n    currency_decimals = {\n        'USD': 2,\n        'EUR': 2,\n        'GBP': 2,\n        'INR': 2,\n        'JPY': 0,\n        'KRW': 0,\n        'BHD': 3,\n        'KWD': 3\n    }\n\n    if currency not in currency_decimals:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n    \n    # Round the amount to appropriate decimal places\n    decimals = currency_decimals[currency]\n    amount = amount.quantize(Decimal(10) ** -decimals, rounding=ROUND_HALF_UP)\n    \n    # Formatting the amount\n    if amount.is_zero():\n        formatted_amount = \"0\" if decimals == 0 else \"0.00\"\n    else:\n        negative = amount < 0\n        amount_str = str(abs(amount))\n        \n        if decimals > 0:\n            integer_part, fractional_part = amount_str.split('.')\n            fractional_part = fractional_part[:decimals]  # truncate to needed decimals\n            formatted_amount = f\"{integer_part}.{fractional_part}\"\n        else:\n            formatted_amount = str(int(abs(amount)))\n\n        if currency == 'INR':\n            # Indian grouping\n            if len(formatted_amount) > 1:\n                integer_part, fractional_part = formatted_amount.split('.')\n                last_three_digits = integer_part[-3:]\n                other_digits = integer_part[:-3]\n                if other_digits:\n                    formatted_amount = ','.join([other_digits[i:i + 2] for i in range(0, len(other_digits), 2)]) + ',' + last_three_digits\n                else:\n                    formatted_amount = last_three_digits\n                if decimals > 0:\n                    formatted_amount += f\".{fractional_part}\"\n        else:\n            # Standard grouping\n            integer_part, fractional_part = formatted_amount.split('.') if '.' in formatted_amount else (formatted_amount, '')\n            integer_part = f\"{int(integer_part):,}\"  # Add commas for thousands\n            if decimals > 0:\n                fractional_part = fractional_part.ljust(decimals, '0')[:decimals]  # ensure it's fixed length\n                formatted_amount = f\"{integer_part}.{fractional_part}\"\n            else:\n                formatted_amount = integer_part\n\n    if negative and not amount.is_zero():\n        formatted_amount = f\"-{formatted_amount}\"\n\n    return f\"{formatted_amount} {currency}\"\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

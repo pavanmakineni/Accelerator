@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-02",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 386,
+    "completion_tokens": 399
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\n\ndef late_fee(min_payment_due: Decimal, amount_paid: Decimal, days_late: int, late_in_prior_6_cycles: bool) -> Decimal:\n    # Rule 1: No fee if days late is 0 or less\n    if days_late <= 0:\n        return Decimal(\"0.00\")\n    \n    # Rule 2: No fee if minimum payment due is 0 or less\n    if min_payment_due <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    # Rule 3: Check shortfall tolerance\n    shortfall = min_payment_due - amount_paid\n    if shortfall <= Decimal(\"1.00\") or amount_paid > min_payment_due:\n        return Decimal(\"0.00\")\n    \n    # Rule 4: Determine fee amount\n    fee = Decimal(\"30.00\")\n    if late_in_prior_6_cycles:\n        fee = Decimal(\"41.00\")\n    \n    # Rule 5: Fee cannot exceed minimum payment due\n    if fee > min_payment_due:\n        fee = min_payment_due\n    \n    # Return the fee with two decimal places\n    return fee.quantize(Decimal(\"0.01\"))\n\n# Example Test Cases\nprint(late_fee(Decimal(\"35.00\"), Decimal(\"0.00\"), 5, False))  # Expected: Decimal(\"30.00\")\nprint(late_fee(Decimal(\"50.00\"), Decimal(\"0.00\"), 5, True))   # Expected: Decimal(\"41.00\")\nprint(late_fee(Decimal(\"35.00\"), Decimal(\"35.00\"), 5, False)) # Expected: Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

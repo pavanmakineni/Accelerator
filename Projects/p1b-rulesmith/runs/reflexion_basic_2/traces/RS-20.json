@@ -1,0 +1,46 @@
+{
+  "task_id": "RS-20",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2408,
+    "completion_tokens": 841
+  },
+  "lessons": [
+    "The code broke Rule 3 as it attempted to multiply a `Decimal` type with a `float`, which caused a TypeError. This error occurred because the division `(days / 365)` results in a float instead of a `Decimal`. To fix this, explicitly convert the `days` integer to a `Decimal` before performing the division, ensuring that all arithmetic operations involve `Decimal` types."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef cd_early_withdrawal_penalty(principal: Decimal, annual_rate_percent: str, term_months: int, months_held: int) -> Decimal:\n    # If the CD has matured, there is no penalty\n    if months_held >= term_months:\n        return Decimal(\"0.00\")\n    \n    # Convert the annual rate from string to Decimal\n    annual_rate = Decimal(annual_rate_percent)\n    \n    # Determine the number of days for the penalty based on the term\n    if term_months < 12:\n        days = 90\n    elif term_months <= 36:\n        days = 180\n    else:\n        days = 365\n    \n    # Calculate the penalty\n    penalty = principal * (annual_rate / 100) * (days / 365)\n    \n    # Round the penalty to cents (two decimal places), rounding halves up\n    penalty = penalty.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    return penalty\n\n# Test examples\nif __name__ == \"__main__\":\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 12, 3))  # -> Decimal(\"197.26\")\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 6, 2))   # -> Decimal(\"98.63\")\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 12, 12)) # -> Decimal(\"0.00\")\n",
+      "passed": 1,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 12, 3)",
+          "message": "raised TypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'"
+        },
+        {
+          "name": "visible_2",
+          "call": "cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 6, 2)",
+          "message": "raised TypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 as it attempted to multiply a `Decimal` type with a `float`, which caused a TypeError. This error occurred because the division `(days / 365)` results in a float instead of a `Decimal`. To fix this, explicitly convert the `days` integer to a `Decimal` before performing the division, ensuring that all arithmetic operations involve `Decimal` types."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef cd_early_withdrawal_penalty(principal: Decimal, annual_rate_percent: str, term_months: int, months_held: int) -> Decimal:\n    # If the CD has matured, there is no penalty\n    if months_held >= term_months:\n        return Decimal(\"0.00\")\n    \n    # Convert the annual rate from string to Decimal\n    annual_rate = Decimal(annual_rate_percent)\n    \n    # Determine the number of days for the penalty based on the term\n    if term_months < 12:\n        days = 90\n    elif term_months <= 36:\n        days = 180\n    else:\n        days = 365\n    \n    # Calculate the penalty\n    penalty = principal * (annual_rate / Decimal(\"100\")) * (Decimal(days) / Decimal(\"365\"))\n    \n    # Round the penalty to cents (two decimal places), rounding halves up\n    penalty = penalty.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    return penalty\n\n# Test examples\nif __name__ == \"__main__\":\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 12, 3))  # -> Decimal(\"197.26\")\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 6, 2))   # -> Decimal(\"98.63\")\n    print(cd_early_withdrawal_penalty(Decimal(\"10000\"), \"4.00\", 12, 12)) # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-17",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 406,
+    "completion_tokens": 413
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date\n\ndef chargeback_window_open(reason: str, transaction_date: date, dispute_date: date, expected_delivery_date=None) -> bool:\n    if reason not in {\"fraud\", \"not_received\", \"duplicate\"}:\n        raise ValueError(\"Invalid reason: must be 'fraud', 'not_received', or 'duplicate'.\")\n\n    if dispute_date < transaction_date:\n        return False\n\n    if reason in {\"fraud\", \"duplicate\"}:\n        return (dispute_date - transaction_date).days <= 120\n\n    if reason == \"not_received\":\n        if expected_delivery_date and expected_delivery_date > transaction_date:\n            start_date = expected_delivery_date\n        else:\n            start_date = transaction_date\n        \n        # The end of the period is 540 days after the transaction_date\n        end_date = transaction_date + timedelta(days=540)\n\n        return start_date <= dispute_date <= end_date and (dispute_date - start_date).days <= 120\n\n    return False\n\n# Sample tests to verify the function\nif __name__ == \"__main__\":\n    print(chargeback_window_open(\"fraud\", date(2026, 1, 1), date(2026, 5, 1)))  # True\n    print(chargeback_window_open(\"fraud\", date(2026, 1, 1), date(2026, 5, 2)))  # False\n    try:\n        print(chargeback_window_open(\"chargeback\", date(2026, 1, 1), date(2026, 2, 1)))  # ValueError\n    except ValueError as e:\n        print(e)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

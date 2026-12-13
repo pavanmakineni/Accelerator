@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-14",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 367,
+    "completion_tokens": 230
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef minimum_payment(new_balance: Decimal, interest_charged: Decimal, fees_charged: Decimal, past_due: Decimal) -> Decimal:\n    if new_balance <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    # Step 2: Calculate the initial minimum payment\n    minimum_payment = (new_balance * Decimal(\"0.01\")) + interest_charged + fees_charged\n    \n    # Step 3: Ensure minimum payment is at least $35.00\n    if minimum_payment < Decimal(\"35.00\"):\n        minimum_payment = Decimal(\"35.00\")\n    \n    # Step 4: Add past due amount\n    minimum_payment += past_due\n    \n    # Step 5: Ensure minimum payment does not exceed new balance\n    if minimum_payment > new_balance:\n        minimum_payment = new_balance\n    \n    # Step 6: Round to the nearest cent, rounding halves up\n    minimum_payment = minimum_payment.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n    \n    return minimum_payment\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

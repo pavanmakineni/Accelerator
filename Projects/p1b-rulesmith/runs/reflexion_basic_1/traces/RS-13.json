@@ -1,0 +1,79 @@
+{
+  "task_id": "RS-13",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": false,
+  "stop_reason": "max_attempts",
+  "usage": {
+    "calls": 7,
+    "prompt_tokens": 5527,
+    "completion_tokens": 1081
+  },
+  "lessons": [
+    "The code broke Rule 3 by incorrectly calculating the savings for each debit transaction. The issue arises from the calculation of `savings`, which improperly uses `rounded_up - amount_abs`, leading to inflated savings when it should be `rounded_up - abs(amount)`. Instead, calculate savings directly by finding the difference between the rounded-up value and the negative debit amount, ensuring correct rounding behavior.",
+    "The code broke Rule 3, as it incorrectly calculated the savings by adding the absolute value of the amount and miscomputing the rounded-up value. Specifically, the calculation for savings should be based on the floor division and correct rounding rather than subtracting the absolute amount from the rounded-up value. To fix this, change the savings calculation to subtract the actual amount from the rounded-up value correctly and ensure that you're properly rounding up only positive differences to save.",
+    "The code broke Rule 3 because it incorrectly calculated savings by not properly rounding the debit amount. Specifically, when calculating the rounded-up value, the code used integer division instead of aligning it with the decimal value to round correctly to the next whole dollar. To fix this, use the `Decimal` type directly for rounding up to the next whole dollar and calculate the savings as the difference between the rounded amount and the absolute value of the debit amount while ensuring that `savings` is always correctly calculated and added to `total_savings`."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_savings = Decimal('0.00')\n    cap = Decimal('100.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            amount_abs = abs(amount)\n            rounded_up = (amount_abs // 1 + 1)\n            savings = rounded_up - amount_abs\n            \n            if savings > 0:\n                total_savings += savings\n                \n            if total_savings >= cap:\n                return total_savings.quantize(Decimal('0.01'))\n\n    return total_savings.quantize(Decimal('0.01'))\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('2.74')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 by incorrectly calculating the savings for each debit transaction. The issue arises from the calculation of `savings`, which improperly uses `rounded_up - amount_abs`, leading to inflated savings when it should be `rounded_up - abs(amount)`. Instead, calculate savings directly by finding the difference between the rounded-up value and the negative debit amount, ensuring correct rounding behavior."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_savings = Decimal('0.00')\n    cap = Decimal('100.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            amount_abs = abs(amount)\n            rounded_up = (amount_abs // 1 + 1)\n            savings = rounded_up - amount_abs\n            \n            if savings > 0:\n                total_savings += savings\n            \n            # Cap the total savings at $100.00\n            if total_savings >= cap:\n                return cap.quantize(Decimal('0.01'))\n\n    return total_savings.quantize(Decimal('0.01'))\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('2.74')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3, as it incorrectly calculated the savings by adding the absolute value of the amount and miscomputing the rounded-up value. Specifically, the calculation for savings should be based on the floor division and correct rounding rather than subtracting the absolute amount from the rounded-up value. To fix this, change the savings calculation to subtract the actual amount from the rounded-up value correctly and ensure that you're properly rounding up only positive differences to save."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_savings = Decimal('0.00')\n    cap = Decimal('100.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            amount_abs = abs(amount)\n            rounded_up = (amount_abs // 1 + 1)  # rounding up to the next whole dollar\n            savings = rounded_up - amount_abs  # calculate how much is saved\n\n            if savings > 0:\n                total_savings += savings\n            \n            # Cap the total savings at $100.00\n            if total_savings >= cap:\n                return cap.quantize(Decimal('0.01'))\n\n    return total_savings.quantize(Decimal('0.01'))\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('2.74')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 because it incorrectly calculated savings by not properly rounding the debit amount. Specifically, when calculating the rounded-up value, the code used integer division instead of aligning it with the decimal value to round correctly to the next whole dollar. To fix this, use the `Decimal` type directly for rounding up to the next whole dollar and calculate the savings as the difference between the rounded amount and the absolute value of the debit amount while ensuring that `savings` is always correctly calculated and added to `total_savings`."
+    },
+    {
+      "n": 4,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_savings = Decimal('0.00')\n    cap = Decimal('100.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate rounding up to the next whole dollar\n            rounded_up = Decimal(-amount).to_integral_value(rounding='UP')\n            savings = rounded_up + amount  # savings is the difference between rounded up and the original amount\n            \n            if savings > 0:\n                total_savings += savings\n            \n            # Cap the total savings at $100.00\n            if total_savings >= cap:\n                return cap.quantize(Decimal('0.01'))\n\n    return total_savings.quantize(Decimal('0.01'))\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "raised TypeError: valid values for rounding are:\n  [ROUND_CEILING, ROUND_FLOOR, ROUND_UP, ROUND_DOWN,\n   ROUND_HALF_UP, ROUND_HALF_DOWN, ROUND_HALF_EVEN,\n   ROUND_05UP]"
+        }
+      ],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

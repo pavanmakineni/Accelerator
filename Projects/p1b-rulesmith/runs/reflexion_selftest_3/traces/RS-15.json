@@ -1,0 +1,105 @@
+{
+  "task_id": "RS-15",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "[(date(2026, 11, 1), \"dining\", Decimal(\"100.00\")), (date(2026, 11, 2), \"dining\", Decimal(\"-100.00\"))]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "[(date(2026, 1, 1), \"dining\", Decimal(\"1500.00\"))]",
+      "expect": "Decimal(\"45.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "[(date(2026, 1, 1), \"dining\", Decimal(\"1500.01\"))]",
+      "expect": "Decimal(\"45.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "[(date(2026, 1, 1), \"dining\", Decimal(\"1499.99\"))]",
+      "expect": "Decimal(\"44.99\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "[(date(2026, 2, 1), \"DInIng\", Decimal(\"100.00\")), (date(2026, 2, 2), \"GRoCery\", Decimal(\"50.00\"))]",
+      "expect": "Decimal(\"4.20\")",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "[(date(2026, 3, 31), \"dining\", Decimal(\"1500.50\"))]",
+      "expect": "Decimal(\"45.01\")",
+      "rule": "Rule 5",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 3,
+  "usage": {
+    "calls": 7,
+    "prompt_tokens": 6348,
+    "completion_tokens": 3330
+  },
+  "lessons": [
+    "The code broke Rule 3 regarding net spend calculations because it does not properly handle the accumulation of refunds, resulting in an incorrect cashback calculation. The code updates the net spend for categories but fails to account for the case where net amounts between purchases and refunds need to be calculated per category per quarter before applying the cashback rates. To fix this, ensure that you subtract the refunds from the purchases to compute the net spend per category per quarter before calculating the cashback amounts.",
+    "The code broke Rule 2 regarding cashback rates and limits, specifically for the dining category. It incorrectly calculated the cashback amount by iterating through the net spend per category without handling the limit of $1,500.00 properly, leading to lower cashback than expected. To fix this, ensure that the net dining spend is capped at $1,500.00 before applying the 3% rate, and that any excess is only subject to the 1% rate on the amount exceeding the limit."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\n\ndef cashback(transactions: list) -> Decimal:\n    # Define cashback rates\n    rates = {\n        'dining': (Decimal('0.03'), Decimal('0.01'), Decimal('1500.00')),\n        'grocery': (Decimal('0.02'), Decimal('0.00'), Decimal('0.00')),\n    }\n    \n    default_rate = (Decimal('0.01'), Decimal('0.00'), Decimal('0.00'))\n\n    # This will hold the net spend per category per quarter\n    net_spend = {}\n\n    for transaction_date, category, amount in transactions:\n        quarter = (transaction_date.month - 1) // 3 + 1\n        year = transaction_date.year\n        key = (year, quarter, category.lower())  # key for year, quarter, category\n\n        # Initialize if not already present\n        if key not in net_spend:\n            net_spend[key] = Decimal('0.00')\n        \n        # Update the net spend for the category\n        net_spend[key] += amount\n\n    total_cashback = Decimal('0.00')\n\n    for (year, quarter, category), amount in net_spend.items():\n        if amount > 0:\n            if category in rates:\n                primary_rate, secondary_rate, limit = rates[category]\n                # Calculate cashback based on net amount and limits\n                if amount <= limit:\n                    cashback_amount = amount * primary_rate\n                else:\n                    cashback_amount = (limit * primary_rate) + ((amount - limit) * secondary_rate)\n            else:\n                # Apply default rate for other categories\n                primary_rate, secondary_rate, limit = default_rate\n                cashback_amount = amount * primary_rate\n            \n            total_cashback += cashback_amount\n    \n    # Round down to two decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    \n    return total_cashback\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "cashback([(date(2026, 11, 1), \"dining\", Decimal(\"100.00\")), (date(2026, 11, 2), \"grocery\", Decimal(\"50.00\")), (date(2026, 11, 3), \"fuel\", Decimal(\"20.00\"))])",
+          "message": "expected Decimal('4.20'), got Decimal('3.20')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 regarding net spend calculations because it does not properly handle the accumulation of refunds, resulting in an incorrect cashback calculation. The code updates the net spend for categories but fails to account for the case where net amounts between purchases and refunds need to be calculated per category per quarter before applying the cashback rates. To fix this, ensure that you subtract the refunds from the purchases to compute the net spend per category per quarter before calculating the cashback amounts."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\n\ndef cashback(transactions: list) -> Decimal:\n    # Define cashback rates\n    rates = {\n        'dining': (Decimal('0.03'), Decimal('0.01'), Decimal('1500.00')),\n        'grocery': (Decimal('0.02'), Decimal('0.00'), Decimal('0.00')),\n    }\n    \n    default_rate = (Decimal('0.01'), Decimal('0.00'), Decimal('0.00'))\n\n    # This will hold the net spend per category per quarter\n    net_spend = {}\n\n    for transaction_date, category, amount in transactions:\n        quarter = (transaction_date.month - 1) // 3 + 1\n        year = transaction_date.year\n        key = (year, quarter, category.lower())  # key for year, quarter, category\n\n        # Initialize if not already present\n        if key not in net_spend:\n            net_spend[key] = Decimal('0.00')\n        \n        # Update the net spend for the category\n        net_spend[key] += amount\n\n    total_cashback = Decimal('0.00')\n\n    for (year, quarter, category), amount in net_spend.items():\n        if amount > 0:\n            if category in rates:\n                primary_rate, secondary_rate, limit = rates[category]\n                # Calculate cashback based on net amount and limits\n                if amount <= limit:\n                    cashback_amount = amount * primary_rate\n                else:\n                    cashback_amount = (limit * primary_rate) + ((amount - limit) * secondary_rate)\n            else:\n                # Apply default rate for other categories\n                primary_rate, secondary_rate, limit = default_rate\n                cashback_amount = amount * primary_rate\n            \n            total_cashback += cashback_amount\n    \n    # Round down to two decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    \n    return total_cashback\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "cashback([(date(2026, 11, 1), \"dining\", Decimal(\"100.00\")), (date(2026, 11, 2), \"grocery\", Decimal(\"50.00\")), (date(2026, 11, 3), \"fuel\", Decimal(\"20.00\"))])",
+          "message": "expected Decimal('4.20'), got Decimal('3.20')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 2 regarding cashback rates and limits, specifically for the dining category. It incorrectly calculated the cashback amount by iterating through the net spend per category without handling the limit of $1,500.00 properly, leading to lower cashback than expected. To fix this, ensure that the net dining spend is capped at $1,500.00 before applying the 3% rate, and that any excess is only subject to the 1% rate on the amount exceeding the limit."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\n\ndef cashback(transactions: list) -> Decimal:\n    # Define cashback rates\n    rates = {\n        'dining': (Decimal('0.03'), Decimal('0.01'), Decimal('1500.00')),\n        'grocery': (Decimal('0.02'), Decimal('0.00'), Decimal('0.00')),\n    }\n    \n    default_rate = (Decimal('0.01'), Decimal('0.00'), Decimal('0.00'))\n\n    # This will hold the net spend per category per quarter\n    net_spend = {}\n\n    for transaction_date, category, amount in transactions:\n        quarter = (transaction_date.month - 1) // 3 + 1\n        year = transaction_date.year\n        key = (year, quarter, category.lower())  # key for year, quarter, category\n\n        # Initialize if not already present\n        if key not in net_spend:\n            net_spend[key] = Decimal('0.00')\n        \n        # Update the net spend for the category\n        net_spend[key] += amount\n\n    total_cashback = Decimal('0.00')\n\n    for (year, quarter, category), amount in net_spend.items():\n        if amount > 0:\n            if category in rates:\n                primary_rate, secondary_rate, limit = rates[category]\n                # Calculate cashback based on net amount and limits\n                if category == 'dining':\n                    if amount <= limit:\n                        cashback_amount = amount * primary_rate\n                    else:\n                        cashback_amount = (limit * primary_rate) + ((amount - limit) * secondary_rate)\n                else:\n                    cashback_amount = amount * primary_rate\n            else:\n                # Apply default rate for other categories\n                primary_rate, secondary_rate, limit = default_rate\n                cashback_amount = amount * primary_rate\n            \n            total_cashback += cashback_amount\n    \n    # Round down to two decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    \n    return total_cashback\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

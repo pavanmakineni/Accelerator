@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-08",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 482,
+    "completion_tokens": 225
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef annual_interest(balance: Decimal, tiers: list) -> Decimal:\n    if balance <= Decimal(\"0\"):\n        return Decimal(\"0.00\")\n    \n    # Sort tiers by upper_bound, None should be last\n    tiers = sorted(tiers, key=lambda x: (x[0] is None, x[0]))\n\n    total_interest = Decimal(\"0.00\")\n    previous_upper_bound = Decimal(\"0.00\")\n\n    for upper_bound, rate_percent in tiers:\n        if upper_bound is None or balance > previous_upper_bound:\n            current_upper_bound = upper_bound if upper_bound is not None else balance\n            current_slice = min(current_upper_bound, balance) - previous_upper_bound\n            rate = Decimal(rate_percent) / Decimal(\"100\")\n            total_interest += current_slice * rate\n            previous_upper_bound = current_upper_bound\n        else:\n            break\n\n    # Round total interest to two decimal places, rounding half up\n    return total_interest.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "task_id": "RS-18",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 7,
+    "prompt_tokens": 7257,
+    "completion_tokens": 2415
+  },
+  "lessons": [
+    "The code broke Rule 3 regarding the formatting of the INR currency, as it incorrectly applied Western grouping instead of the Indian grouping format. Specifically, the logic for formatting the whole part of the amount did not account for the unique grouping of the last three digits followed by groups of two. To fix this, modify the formatting logic for INR to explicitly handle the conversion to comply with the Indian numbering system, ensuring that the string manipulation properly applies the required grouping rules.",
+    "The code broke Rule 3 regarding the formatting of the Indian numbering system, leading to incorrectly formatted output for the whole part when converting the amount for INR. The issue arises from mishandling the insert position and grouping logic, which results in misplaced commas. To fix this, ensure to properly format the whole part of the amount by accurately implementing the Indian grouping by first separating the last three digits and then adding groups of two from left to right without altering the original whole part logic.",
+    "The code broke Rule 3, which specifies the Indian grouping for formatting the whole part of amounts; it incorrectly handled the grouping of digits. Instead of grouping the digits in the Indian format (last three digits followed by groups of two), it reversed the order when creating the grouped string. To fix this, the grouping logic needs to first separate the last three digits and then correctly reverse the order of the preceding groups of two digits before joining them together."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    \n    # Define currency formats and decimal places\n    currency_formats = {\n        \"USD\": 2,\n        \"EUR\": 2,\n        \"GBP\": 2,\n        \"INR\": 2,\n        \"JPY\": 0,\n        \"KRW\": 0,\n        \"BHD\": 3,\n        \"KWD\": 3\n    }\n    \n    if currency not in currency_formats:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_formats[currency]\n\n    # Round the amount with half-up rounding\n    amount = amount.quantize(Decimal(f'1.{\"0\" * decimal_places}'), rounding=ROUND_HALF_UP)\n\n    # Format the amount based on currency decimal places\n    if decimal_places == 0:\n        formatted_amount = f\"{int(amount):,} {currency}\"\n    else:\n        # For INR, use Indian numbering format\n        if currency == \"INR\":\n            whole_part, fractional_part = str(amount).split(\".\")\n            formatted_whole_part = f\"{int(whole_part):,}\".replace(',', 'X').replace('X', ',').replace(',', ',').strip(',')\n            formatted_amount = f\"{formatted_whole_part}.{str(amount).split('.')[1]} {currency}\"\n        else:\n            formatted_amount = f\"{amount:,.{decimal_places}f} {currency}\"\n\n    return formatted_amount\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(format_amount(Decimal(\"1234.5\"), \"USD\"))  # \"1,234.50 USD\"\n    print(format_amount(Decimal(\"1234.5\"), \"JPY\"))  # \"1,235 JPY\"\n    print(format_amount(Decimal(\"1234567.891\"), \"INR\"))  # \"12,34,567.89 INR\"\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_3",
+          "call": "format_amount(Decimal(\"1234567.891\"), \"INR\")",
+          "message": "expected '12,34,567.89 INR', got '1,234,567.89 INR'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 regarding the formatting of the INR currency, as it incorrectly applied Western grouping instead of the Indian grouping format. Specifically, the logic for formatting the whole part of the amount did not account for the unique grouping of the last three digits followed by groups of two. To fix this, modify the formatting logic for INR to explicitly handle the conversion to comply with the Indian numbering system, ensuring that the string manipulation properly applies the required grouping rules."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    \n    # Define currency formats and decimal places\n    currency_formats = {\n        \"USD\": 2,\n        \"EUR\": 2,\n        \"GBP\": 2,\n        \"INR\": 2,\n        \"JPY\": 0,\n        \"KRW\": 0,\n        \"BHD\": 3,\n        \"KWD\": 3\n    }\n    \n    if currency not in currency_formats:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_formats[currency]\n\n    # Round the amount with half-up rounding\n    amount = amount.quantize(Decimal(f'1.{\"0\" * decimal_places}'), rounding=ROUND_HALF_UP)\n\n    # Determine the integral and fractional parts\n    if amount == 0:\n        return f\"0.00 {currency}\" if decimal_places > 0 else f\"0 {currency}\"\n    \n    if amount < 0:\n        sign = \"-\"\n        amount = -amount\n    else:\n        sign = \"\"\n\n    if decimal_places == 0:\n        formatted_amount = f\"{int(amount):,} {currency}\"\n    else:\n        # Format the amount based on currency decimal places\n        if currency == \"INR\":\n            whole_part, fractional_part = str(amount).split(\".\")\n            # Formatting whole part with Indian number system\n            n = len(whole_part)\n            if n > 3:\n                whole_part = whole_part[:-3] + ',' + whole_part[-3:]  # Last three digits\n                groups = [whole_part[i:i+2] for i in range(n-3, 0, -2)]\n                whole_part = ','.join(groups[::-1])  # Add groups of two from the beginning\n            formatted_amount = f\"{whole_part}.{str(amount).split('.')[1]} {currency}\"\n        else:\n            formatted_amount = f\"{amount:,.{decimal_places}f} {currency}\"\n\n    return sign + formatted_amount\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(format_amount(Decimal(\"1234.5\"), \"USD\"))  # \"1,234.50 USD\"\n    print(format_amount(Decimal(\"1234.5\"), \"JPY\"))  # \"1,235 JPY\"\n    print(format_amount(Decimal(\"1234567.891\"), \"INR\"))  # \"12,34,567.89 INR\"\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_3",
+          "call": "format_amount(Decimal(\"1234567.891\"), \"INR\")",
+          "message": "expected '12,34,567.89 INR', got '34,,5.89 INR'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 regarding the formatting of the Indian numbering system, leading to incorrectly formatted output for the whole part when converting the amount for INR. The issue arises from mishandling the insert position and grouping logic, which results in misplaced commas. To fix this, ensure to properly format the whole part of the amount by accurately implementing the Indian grouping by first separating the last three digits and then adding groups of two from left to right without altering the original whole part logic."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    \n    # Define currency formats and decimal places\n    currency_formats = {\n        \"USD\": 2,\n        \"EUR\": 2,\n        \"GBP\": 2,\n        \"INR\": 2,\n        \"JPY\": 0,\n        \"KRW\": 0,\n        \"BHD\": 3,\n        \"KWD\": 3\n    }\n    \n    if currency not in currency_formats:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_formats[currency]\n\n    # Round the amount with half-up rounding\n    amount = amount.quantize(Decimal(f'1.{\"0\" * decimal_places}'), rounding=ROUND_HALF_UP)\n\n    # Determine the integral and fractional parts\n    if amount == 0:\n        return f\"0.00 {currency}\" if decimal_places > 0 else f\"0 {currency}\"\n    \n    if amount < 0:\n        sign = \"-\"\n        amount = -amount\n    else:\n        sign = \"\"\n\n    if decimal_places == 0:\n        formatted_amount = f\"{int(amount):,} {currency}\"\n    else:\n        # Format the amount based on currency decimal places\n        if currency == \"INR\":\n            amount_str = str(amount)\n            whole_part, fractional_part = amount_str.split(\".\")\n            # Formatting whole part with Indian number system\n            n = len(whole_part)\n            if n > 3:\n                last_three = whole_part[-3:]\n                groups_of_two = [whole_part[max(0, i):i + 2] for i in range(n - 3, 0, -2)]\n                whole_part = ','.join(groups_of_two[::-1] + [last_three])\n            formatted_amount = f\"{whole_part}.{fractional_part} {currency}\"\n        else:\n            formatted_amount = f\"{amount:,.{decimal_places}f} {currency}\"\n\n    return sign + formatted_amount\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(format_amount(Decimal(\"1234.5\"), \"USD\"))  # \"1,234.50 USD\"\n    print(format_amount(Decimal(\"1234.5\"), \"JPY\"))  # \"1,235 JPY\"\n    print(format_amount(Decimal(\"1234567.891\"), \"INR\"))  # \"12,34,567.89 INR\"\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_3",
+          "call": "format_amount(Decimal(\"1234567.891\"), \"INR\")",
+          "message": "expected '12,34,567.89 INR', got '34,56,567.89 INR'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3, which specifies the Indian grouping for formatting the whole part of amounts; it incorrectly handled the grouping of digits. Instead of grouping the digits in the Indian format (last three digits followed by groups of two), it reversed the order when creating the grouped string. To fix this, the grouping logic needs to first separate the last three digits and then correctly reverse the order of the preceding groups of two digits before joining them together."
+    },
+    {
+      "n": 4,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef format_amount(amount: Decimal, currency: str) -> str:\n    currency = currency.upper()\n    \n    # Define currency formats and decimal places\n    currency_formats = {\n        \"USD\": 2,\n        \"EUR\": 2,\n        \"GBP\": 2,\n        \"INR\": 2,\n        \"JPY\": 0,\n        \"KRW\": 0,\n        \"BHD\": 3,\n        \"KWD\": 3\n    }\n    \n    if currency not in currency_formats:\n        raise ValueError(f\"Unsupported currency: {currency}\")\n\n    decimal_places = currency_formats[currency]\n\n    # Round the amount with half-up rounding\n    amount = amount.quantize(Decimal(f'1.{\"0\" * decimal_places}'), rounding=ROUND_HALF_UP)\n\n    # Handle zero case\n    if amount == 0:\n        return f\"0.00 {currency}\" if decimal_places > 0 else f\"0 {currency}\"\n    \n    # Determine the sign and absolute value\n    if amount < 0:\n        sign = \"-\"\n        amount = -amount\n    else:\n        sign = \"\"\n\n    # Format the amount based on currency decimal places\n    if decimal_places == 0:\n        formatted_amount = f\"{int(amount):,} {currency}\"\n    else:\n        if currency == \"INR\":\n            whole_part, fractional_part = divmod(amount, 1)\n            whole_part_str = f\"{int(whole_part):,}\"\n            fractional_str = str(amount).split(\".\")[1][:decimal_places]\n            \n            # Split whole part for Indian formatting\n            whole_part_str = str(int(whole_part))\n            last_three = whole_part_str[-3:]  # Last three digits\n            rest = whole_part_str[:-3]  # Remaining part\n\n            if rest:\n                # Group into pairs for the rest of the digits\n                grouped = [rest[max(0, i):i + 2] for i in range(len(rest) % 2, len(rest), 2)]\n                whole_part_str = ','.join(grouped) + ',' + last_three\n            else:\n                whole_part_str = last_three\n\n            formatted_amount = f\"{whole_part_str}.{fractional_str} {currency}\"\n        else:\n            formatted_amount = f\"{amount:,.{decimal_places}f} {currency}\"\n    \n    return sign + formatted_amount\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(format_amount(Decimal(\"1234.5\"), \"USD\"))  # \"1,234.50 USD\"\n    print(format_amount(Decimal(\"1234.5\"), \"JPY\"))  # \"1,235 JPY\"\n    print(format_amount(Decimal(\"1234567.891\"), \"INR\"))  # \"12,34,567.89 INR\"\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

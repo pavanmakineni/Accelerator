@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-05",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 399,
+    "completion_tokens": 377
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date, is_pos: bool, is_foreign: bool) -> date:\n    # Check if the account is new\n    is_new_account = (first_deposit_date is not None) and (0 <= (notice_date - first_deposit_date).days <= 30)\n    \n    # Determine the initial deadline based on the conditions\n    if is_new_account or is_pos or is_foreign:\n        days_to_add = 90\n    else:\n        days_to_add = 45\n\n    # Calculate the deadline\n    deadline = notice_date + timedelta(days=days_to_add)\n    \n    return deadline\n\n# Example usage\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))               # -> date(2027, 2, 23)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task_id": "RS-06",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1932,
+    "completion_tokens": 747
+  },
+  "lessons": [
+    "The code broke Rule 4 because it incorrectly handled the masking of digits when spaces and hyphens were present in the PAN. The masking logic counted the position of digits based on their overall index in the string rather than their sequence among the digits, leading to unintended placements of asterisks. To correct this, maintain a separate index specifically for the digits while iterating through the characters of the PAN, so that masking occurs correctly based on the digit sequence."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def mask_pan(pan: str) -> str:\n    # Step 1: Strip whitespace\n    pan = pan.strip()\n    \n    # Step 2: Validate characters\n    if any(c not in '0123456789 -' for c in pan):\n        raise ValueError(\"Invalid character found in PAN.\")\n    \n    # Step 3: Count digits\n    digits = [c for c in pan if c.isdigit()]\n    digit_count = len(digits)\n    \n    if digit_count < 13 or digit_count > 19:\n        raise ValueError(\"PAN must contain between 13 and 19 digits.\")\n    \n    # Step 4: Mask the PAN\n    masked_pan = []\n    for i, c in enumerate(pan):\n        if c.isdigit():\n            if i < 6 or i >= digit_count - 4:\n                masked_pan.append(c)\n            else:\n                masked_pan.append('*')\n        else:\n            masked_pan.append(c)  # Keep spaces and hyphens as they are\n    \n    return ''.join(masked_pan)\n\n# Test cases\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))  # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))  # -> \"4111 11** **** 1111\"\n    try:\n        print(mask_pan(\"4111a11111111111\"))  # -> ValueError\n    except ValueError as e:\n        print(e)\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "mask_pan(\"4111 1111 1111 1111\")",
+          "message": "expected '4111 11** **** 1111', got '4111 1*** **11 1111'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 4 because it incorrectly handled the masking of digits when spaces and hyphens were present in the PAN. The masking logic counted the position of digits based on their overall index in the string rather than their sequence among the digits, leading to unintended placements of asterisks. To correct this, maintain a separate index specifically for the digits while iterating through the characters of the PAN, so that masking occurs correctly based on the digit sequence."
+    },
+    {
+      "n": 2,
+      "code": "def mask_pan(pan: str) -> str:\n    # Step 1: Strip whitespace\n    pan = pan.strip()\n    \n    # Step 2: Validate characters\n    if any(c not in '0123456789 -' for c in pan):\n        raise ValueError(\"Invalid character found in PAN.\")\n    \n    # Step 3: Count digits\n    digits = [c for c in pan if c.isdigit()]\n    digit_count = len(digits)\n    \n    if digit_count < 13 or digit_count > 19:\n        raise ValueError(\"PAN must contain between 13 and 19 digits.\")\n    \n    # Step 4: Mask the PAN\n    masked_pan = []\n    digit_index = 0\n    \n    for c in pan:\n        if c.isdigit():\n            if digit_index < 6 or digit_index >= digit_count - 4:\n                masked_pan.append(c)\n            else:\n                masked_pan.append('*')\n            digit_index += 1\n        else:\n            masked_pan.append(c)  # Keep spaces and hyphens as they are\n    \n    return ''.join(masked_pan)\n\n# Test cases\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))  # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))  # -> \"4111 11** **** 1111\"\n    try:\n        print(mask_pan(\"4111a11111111111\"))  # -> ValueError\n    except ValueError as e:\n        print(e)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

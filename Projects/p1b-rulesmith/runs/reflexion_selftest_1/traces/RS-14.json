@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-14",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), Decimal(\"10.00\"), Decimal(\"5.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"-50.00\"), Decimal(\"10.00\"), Decimal(\"5.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 1",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"3500.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"3500.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"10.00\")",
+      "expect": "Decimal(\"45.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"2000.00\"), Decimal(\"15.00\"), Decimal(\"10.00\"), Decimal(\"500.00\")",
+      "expect": "Decimal(\"2000.00\")",
+      "rule": "Rule 5",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"100.00\"), Decimal(\"49.99\"), Decimal(\"0.00\"), Decimal(\"0.00\")",
+      "expect": "Decimal(\"100.00\")",
+      "rule": "Rule 6",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1803,
+    "completion_tokens": 2103
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef minimum_payment(new_balance: Decimal, interest_charged: Decimal, fees_charged: Decimal, past_due: Decimal) -> Decimal:\n    # Rule 1: If new_balance is zero or negative, return 0.00\n    if new_balance <= Decimal('0.00'):\n        return Decimal('0.00')\n\n    # Rule 2: Calculate initial minimum payment\n    base_payment = (new_balance * Decimal('0.01')) + interest_charged + fees_charged\n\n    # Rule 3: Ensure minimum payment is at least $35.00\n    min_payment = max(base_payment, Decimal('35.00'))\n\n    # Rule 4: Add past_due to the minimum payment\n    total_payment = min_payment + past_due\n\n    # Rule 5: The minimum payment can never exceed the new_balance\n    final_payment = min(total_payment, new_balance)\n\n    # Rule 6: Round to cents, rounding up for halves\n    rounded_payment = final_payment.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n\n    return rounded_payment\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

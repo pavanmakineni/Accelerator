@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-09",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 540,
+    "completion_tokens": 512
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    balance = opening_balance\n    total_fees = Decimal(\"0.00\")\n    fees_by_date = {}\n\n    for transaction in transactions:\n        txn_date = transaction['date']\n        amount = transaction['amount']\n        \n        # Update the balance with the transaction\n        balance += amount\n        \n        # Only evaluate overdraft for debits (negative amounts)\n        if amount < 0:\n            # Check current balance is below -$5.00\n            if balance < Decimal(\"-5.00\") and abs(amount) >= Decimal(\"5.00\"):\n                # Count fees for the date\n                if txn_date not in fees_by_date:\n                    fees_by_date[txn_date] = 0\n                    \n                # Only apply fees if we haven't exceeded the limit of 3 fees per day\n                if fees_by_date[txn_date] < 3:\n                    total_fees += Decimal(\"35.00\")\n                    fees_by_date[txn_date] += 1\n\n    return total_fees.quantize(Decimal(\"0.01\"))\n\n# Example usage\nif __name__ == \"__main__\":\n    print(overdraft_fees(Decimal(\"100.00\"), [\n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, \n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, \n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, \n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}\n    ]))  # Should return Decimal(\"70.00\")\n\n    print(overdraft_fees(Decimal(\"100.00\"), [\n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, \n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}\n    ]))  # Should return Decimal(\"0.00\")\n\n    print(overdraft_fees(Decimal(\"0.00\"), [\n        {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}\n    ]))  # Should return Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

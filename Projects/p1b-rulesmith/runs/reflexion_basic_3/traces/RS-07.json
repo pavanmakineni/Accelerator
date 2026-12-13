@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-07",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 408,
+    "completion_tokens": 357
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "import re\n\ndef validate_iban(iban: str) -> bool:\n    # Step 1: Check if the input is a string\n    if not isinstance(iban, str):\n        return False\n    \n    # Step 2: Remove spaces and convert to upper case\n    iban = iban.replace(\" \", \"\").upper()\n    \n    # Step 3: Validate characters\n    if not re.match(r'^[A-Z0-9]+$', iban):\n        return False\n\n    # Step 4: Country code and length checks\n    country_lengths = {\n        'GB': 22, 'DE': 22, 'FR': 27, 'ES': 24,\n        'IT': 27, 'NL': 18, 'IE': 22, 'CH': 21,\n        'AE': 23, 'SA': 24\n    }\n    \n    country_code = iban[:2]\n    if country_code not in country_lengths or len(iban) != country_lengths[country_code]:\n        return False\n\n    # Step 5: Check digits\n    if not iban[2:4].isdigit():\n        return False\n\n    # Step 6: Rearranging and conversion\n    rearranged = iban[4:] + iban[:4]\n    numeric_iban = ''\n    \n    for char in rearranged:\n        if char.isdigit():\n            numeric_iban += char\n        else:\n            numeric_value = ord(char) - ord('A') + 10\n            numeric_iban += str(numeric_value)\n    \n    # Step 7: Validate using mod 97\n    if int(numeric_iban) % 97 != 1:\n        return False\n    \n    return True\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

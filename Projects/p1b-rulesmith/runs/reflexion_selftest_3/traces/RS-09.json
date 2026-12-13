@@ -1,0 +1,72 @@
+{
+  "task_id": "RS-09",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [],
+  "self_tests_dropped": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"10.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-4.50\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-3.00\")}]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"10.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-4.99\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-3.00\")}]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"10.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.01\")}]",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_4",
+      "args": "Decimal(\"10.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}]",
+      "expect": "Decimal(\"35.00\")",
+      "rule": "Rule 3",
+      "reason": "recompute got a visible test wrong"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}]",
+      "expect": "Decimal(\"70.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute got a visible test wrong"
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 2717,
+    "completion_tokens": 2848
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    total_fees = Decimal(\"0.00\")\n    daily_fees = {}\n    current_balance = opening_balance\n\n    for transaction in transactions:\n        trans_date = transaction[\"date\"]\n        trans_amount = transaction[\"amount\"]\n        \n        # Update balance with transaction amount\n        current_balance += trans_amount\n        \n        if trans_amount < 0:  # if it's a debit\n            if abs(trans_amount) >= Decimal(\"5.00\") and current_balance < Decimal(\"-5.00\"):\n                # Count fees for the day\n                if trans_date not in daily_fees:\n                    daily_fees[trans_date] = 0\n                    \n                if daily_fees[trans_date] < 3:\n                    total_fees += Decimal(\"35.00\")\n                    daily_fees[trans_date] += 1\n\n    # Return the total fees formatted to 2 decimal places\n    return total_fees.quantize(Decimal(\"0.01\"))\n\n# Example usage\nif __name__ == \"__main__\":\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]))  # -> Decimal(\"70.00\")\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}]))  # -> Decimal(\"0.00\")\n    print(overdraft_fees(Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

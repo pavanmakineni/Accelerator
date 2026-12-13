@@ -1,0 +1,71 @@
+{
+  "task_id": "RS-01",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "selftest": true,
+  "self_tests": [
+    {
+      "name": "self_1",
+      "args": "Decimal(\"0.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_2",
+      "args": "Decimal(\"-50.00\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 2"
+    },
+    {
+      "name": "self_3",
+      "args": "Decimal(\"100.00\"), \"classic\", False, \"us\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 3"
+    },
+    {
+      "name": "self_6",
+      "args": "Decimal(\"100.00\"), \"voyager\", False, \"FR\"",
+      "expect": "Decimal(\"0.00\")",
+      "rule": "Rule 6"
+    }
+  ],
+  "self_tests_dropped": [
+    {
+      "name": "self_4",
+      "args": "Decimal(\"99.99\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"2.99\")",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('3.00')\""
+    },
+    {
+      "name": "self_5",
+      "args": "Decimal(\"100.01\"), \"classic\", False, \"FR\"",
+      "expect": "Decimal(\"3.00\")",
+      "rule": "Rule 4",
+      "reason": "recompute says \"Decimal('3.01')\""
+    }
+  ],
+  "distrusted": [],
+  "best_attempt": 1,
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1872,
+    "completion_tokens": 1815
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Case insensitive check for the merchant country\n    if amount <= 0 or merchant_country.lower() == \"us\":\n        return Decimal(\"0.00\")\n    \n    if is_atm:\n        fee = Decimal(\"3.00\") + (amount * Decimal(\"0.01\"))\n    else:  # is_atm is False, meaning it's a purchase\n        if card_tier.lower() == \"voyager\":\n            return Decimal(\"0.00\")  # Voyager cards pay no fee on purchases\n        fee = amount * Decimal(\"0.03\")\n    \n    # Round the fee to the next cent (0.01)\n    fee = fee.quantize(Decimal(\"0.01\"), rounding=ROUND_UP)\n    \n    return fee\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "self_passed": 4,
+      "self_total": 4,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-17",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 406,
+    "completion_tokens": 240
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef chargeback_window_open(reason: str, transaction_date: date, dispute_date: date, expected_delivery_date=None) -> bool:\n    if reason not in {\"fraud\", \"not_received\", \"duplicate\"}:\n        raise ValueError(f\"Invalid reason: {reason}\")\n\n    if dispute_date < transaction_date:\n        return False\n\n    if reason in {\"fraud\", \"duplicate\"}:\n        # Calculate the end of the chargeback window\n        end_window_date = transaction_date + timedelta(days=120)\n        return dispute_date <= end_window_date\n\n    # For reason 'not_received'\n    start_date = transaction_date\n    if expected_delivery_date and expected_delivery_date > transaction_date:\n        start_date = expected_delivery_date\n\n    end_window_date = transaction_date + timedelta(days=540)\n    return start_date <= dispute_date <= end_window_date\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

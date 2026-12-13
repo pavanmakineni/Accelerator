@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-05",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 399,
+    "completion_tokens": 422
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef investigation_deadline(notice_date: date, first_deposit_date: date, is_pos: bool, is_foreign: bool) -> date:\n    # Calculate the base deadline as 45 days after the notice date\n    base_deadline = notice_date + timedelta(days=45)\n    \n    # Check if the account is new, if it's a POS transaction, or if it's foreign\n    is_new_account = first_deposit_date is not None and (notice_date - first_deposit_date).days <= 30\n    if is_new_account or is_pos or is_foreign:\n        # If any of the conditions are true, then extend the deadline to 90 days\n        extended_deadline = notice_date + timedelta(days=90)\n        return extended_deadline\n    \n    # Otherwise, return the base deadline\n    return base_deadline\n\n# Example tests\nif __name__ == \"__main__\":\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), False, False))  # -> date(2027, 1, 9)\n    print(investigation_deadline(date(2026, 11, 25), date(2020, 1, 1), True, False))   # -> date(2027, 2, 23)\n    print(investigation_deadline(date(2026, 11, 25), None, False, True))               # -> date(2027, 2, 23)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

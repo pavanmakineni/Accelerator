@@ -1,0 +1,32 @@
+from decimal import Decimal
+
+def late_fee(min_payment_due: Decimal, amount_paid: Decimal, days_late: int, late_in_prior_6_cycles: bool) -> Decimal:
+    # Rule 1: No fee if days_late is 0 or less.
+    if days_late <= 0:
+        return Decimal("0.00")
+    
+    # Rule 2: No fee if min_payment_due is 0 or less.
+    if min_payment_due <= 0:
+        return Decimal("0.00")
+
+    # Rule 3: Harborline's tolerance rule.
+    shortfall = min_payment_due - amount_paid
+    if shortfall <= Decimal("1.00") or amount_paid > min_payment_due:
+        return Decimal("0.00")
+
+    # Rule 4: Determine the fee amount.
+    fee = Decimal("30.00")
+    if late_in_prior_6_cycles:
+        fee = Decimal("41.00")
+
+    # Rule 5: The fee can never be higher than min_payment_due.
+    if fee > min_payment_due:
+        fee = min_payment_due
+
+    return fee.quantize(Decimal("0.00"))
+
+# Example tests
+if __name__ == "__main__":
+    print(late_fee(Decimal("35.00"), Decimal("0.00"), 5, False))  # -> Decimal("30.00")
+    print(late_fee(Decimal("50.00"), Decimal("0.00"), 5, True))   # -> Decimal("41.00")
+    print(late_fee(Decimal("35.00"), Decimal("35.00"), 5, False)) # -> Decimal("0.00")
