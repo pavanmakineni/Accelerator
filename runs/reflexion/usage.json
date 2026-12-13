@@ -1,0 +1,10 @@
+{
+  "model": "gpt-4o-mini",
+  "tasks": [
+    "RS-01",
+    "RS-11"
+  ],
+  "calls": 4,
+  "prompt_tokens": 2819,
+  "completion_tokens": 1344
+}

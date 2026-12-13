@@ -66,7 +66,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Verify: fake LLM captures the attempt-2 prompt (contains lesson 1 and previous code). Manual: run RS-01, RS-09,
     RS-11 and read the traces.
 
-- [ ] **Task 8: Traces + per-task usage**
+- [x] **Task 8: Traces + per-task usage**
+  - Done (13 Dec): `build_trace` pairs each attempt with the lesson written after it and adds model, max_attempts, solved_visible, stop_reason and per-task usage (calls from `llm_calls`, tokens as a `USAGE` delta in `solve()`); run totals in `runs/reflexion/usage.json`; 4 new tests.
   - Goal: each attempt records its lesson; each trace records calls/tokens for the task.
   - Files: `starter/reflexion_graph.py` (`solve` / `__main__`); tests.
   - Verify: trace JSON has `attempts[*].lesson` and `usage.{calls,prompt_tokens,completion_tokens}`.

@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from harness.runner import TASKS, run_tests
 from langgraph.graph import StateGraph, END
-from starter.oneshot import ask_llm, extract_code
+from starter.oneshot import MODEL, USAGE, ask_llm, extract_code
 
 # Stop rule. 4 attempts matches the mentors' "basic Reflexion" baseline; re-tuned from trace data in PLAN.md Task 15.
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", 4))
@@ -121,7 +121,31 @@ def solve(task_id: str) -> dict:
     # Backstop: each attempt is up to 3 graph steps (generate, evaluate, reflect). LangGraph's own default limit is
     # ~10,000 steps, so if should_continue ever had a bug the loop would run (and bill) for a very long time.
     # This raises GraphRecursionError just past the planned maximum instead.
-    return build_graph().invoke(start, config={"recursion_limit": 3 * MAX_ATTEMPTS + 5})
+    before = dict(USAGE)   # USAGE is a running total for the whole process: the difference is this task's tokens
+    final = build_graph().invoke(start, config={"recursion_limit": 3 * MAX_ATTEMPTS + 5})
+    final["usage"] = {"calls": final["llm_calls"],
+                      "prompt_tokens": USAGE["prompt_tokens"] - before["prompt_tokens"],
+                      "completion_tokens": USAGE["completion_tokens"] - before["completion_tokens"]}
+    return final
+
+
+def stop_reason(final: dict) -> str:
+    """Why the loop ended, mirroring should_continue: passed, max_attempts or call_budget."""
+    if final["test_report"].get("all_passed"):
+        return "passed"
+    if len(final["attempts"]) >= MAX_ATTEMPTS:
+        return "max_attempts"
+    return "call_budget"
+
+
+def build_trace(task_id: str, final: dict) -> dict:
+    """The trace log for one task: every attempt with its test results and the lesson written after it."""
+    lessons = final["lessons"]
+    # reflect runs once after each failed attempt except the last, so lessons[i] is the lesson about attempts[i].
+    attempts = [dict(a, lesson=lessons[i] if i < len(lessons) else None) for i, a in enumerate(final["attempts"])]
+    return {"task_id": task_id, "model": MODEL, "max_attempts": MAX_ATTEMPTS,
+            "solved_visible": bool(final["test_report"].get("all_passed")), "stop_reason": stop_reason(final),
+            "usage": final["usage"], "lessons": lessons, "attempts": attempts}
 
 
 if __name__ == "__main__":
@@ -129,8 +153,12 @@ if __name__ == "__main__":
     out = os.path.join(ROOT, "runs", "reflexion"); os.makedirs(os.path.join(out, "traces"), exist_ok=True)
     for tid in ids:
         final = solve(tid)
+        trace = build_trace(tid, final)
         open(os.path.join(out, f"{tid}.py"), "w").write(final["code"])
-        json.dump({"task_id": tid, "lessons": final["lessons"], "attempts": final["attempts"]},
-                  open(os.path.join(out, "traces", f"{tid}.json"), "w"), indent=2)
-        last = final["attempts"][-1]
-        print(f"{tid}: {len(final['attempts'])} attempt(s), visible {last['passed']}/{last['total']}")
+        json.dump(trace, open(os.path.join(out, "traces", f"{tid}.json"), "w"), indent=2)
+        last, u = final["attempts"][-1], trace["usage"]
+        print(f"{tid}: {len(final['attempts'])} attempt(s), visible {last['passed']}/{last['total']}, "
+              f"{trace['stop_reason']}, {u['calls']} calls, {u['prompt_tokens']}+{u['completion_tokens']} tokens")
+    json.dump(dict(model=MODEL, tasks=list(ids), **USAGE), open(os.path.join(out, "usage.json"), "w"), indent=2)
+    print(f"usage: {USAGE['calls']} calls, {USAGE['prompt_tokens']} prompt + {USAGE['completion_tokens']} "
+          f"completion tokens -> {os.path.relpath(out, ROOT)}/usage.json")

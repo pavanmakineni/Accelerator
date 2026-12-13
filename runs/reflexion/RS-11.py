@@ -1,36 +1,44 @@
 from datetime import datetime, date, timedelta, timezone
 
 def wire_value_date(submitted_at: datetime, holidays: set) -> date:
+    # Define the UTC offset for New York
+    # Standard time offset: UTC-5, Daylight Saving Time (DST) offset: UTC-4
+    # DST in New York generally starts at 2:00 AM on the second Sunday in March
+    # and ends at 2:00 AM on the first Sunday in November.
+    
+    def is_dst(dt):
+        # Check if the given date is in Daylight Saving Time
+        year = dt.year
+        # DST start is the second Sunday in March
+        dst_start = datetime(year, 3, 8, 2, 0, tzinfo=timezone.utc)
+        while dst_start.weekday() != 6:  # find the first Sunday
+            dst_start -= timedelta(days=1)
+        dst_start += timedelta(days=7)  # move to the second Sunday
+        
+        # DST end is the first Sunday in November
+        dst_end = datetime(year, 11, 1, 2, 0, tzinfo=timezone.utc)
+        while dst_end.weekday() != 6:  # find the first Sunday
+            dst_end += timedelta(days=1)
+        
+        return dst_start <= dt < dst_end
+
     # Convert submitted_at to New York time
-    def new_york_offset(year: int, month: int, day: int) -> timedelta:
-        # Determine offset based on the date provided
-        dt = datetime(year, month, day, tzinfo=timezone.utc)
-        # Calculate the second Sunday in March
-        second_sunday_march = datetime(year, 3, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 3, 1, tzinfo=timezone.utc).weekday()) % 7 + 7)
-        # Calculate the first Sunday in November
-        first_sunday_november = datetime(year, 11, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 11, 1, tzinfo=timezone.utc).weekday()) % 7)
+    utc_offset = timedelta(hours=-4 if is_dst(submitted_at) else -5)
+    ny_time = submitted_at + utc_offset
 
-        if second_sunday_march <= dt < first_sunday_november:
-            return timedelta(hours=-4)  # EDT
-        else:
-            return timedelta(hours=-5)  # EST
+    # Define the cutoff time at 5:00 PM New York time
+    cutoff_time = ny_time.replace(hour=17, minute=0, second=0, microsecond=0)
 
-    # Get the New York time offset for the submitted date
-    ny_offset = new_york_offset(submitted_at.year, submitted_at.month, submitted_at.day)
-    submitted_at_ny = submitted_at.astimezone(timezone(ny_offset))
+    # Check if it's a business day and before the cutoff
+    if ny_time.date() not in holidays and ny_time.weekday() < 5:  # Monday to Friday
+        if ny_time < cutoff_time:
+            return ny_time.date()
+    
+    # Otherwise compute the next business day
+    next_business_day = ny_time.date() + timedelta(days=1)
 
-    # Get New York date and define the cutoff time (5:00 PM New York time)
-    ny_date = submitted_at_ny.date()
-    cutoff_time_ny = submitted_at_ny.replace(hour=17, minute=0, second=0, microsecond=0)
+    # Increment the day until we find a business day
+    while next_business_day in holidays or next_business_day.weekday() >= 5:  # Saturday and Sunday
+        next_business_day += timedelta(days=1)
 
-    # Check if the current New York date is a business day
-    is_business_day = (ny_date.weekday() < 5) and (ny_date not in holidays)
-
-    if submitted_at_ny < cutoff_time_ny and is_business_day:
-        return ny_date  # Wire goes out the same day
-    else:
-        # Find the next business day
-        next_business_day = ny_date + timedelta(days=1)
-        while next_business_day.weekday() >= 5 or next_business_day in holidays:
-            next_business_day += timedelta(days=1)
-        return next_business_day
+    return next_business_day

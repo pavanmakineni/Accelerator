@@ -1,14 +1,24 @@
 {
   "task_id": "RS-01",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 430,
+    "completion_tokens": 398
+  },
   "lessons": [],
   "attempts": [
     {
       "n": 1,
-      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Rule 2: Zero or negative amount\n    if amount <= Decimal('0.00'):\n        return Decimal('0.00')\n    \n    # Rule 3: Merchant country is US\n    if merchant_country.lower() == 'us':\n        return Decimal('0.00')\n    \n    # Initialize fee variable\n    fee = Decimal('0.00')\n    \n    # Determine fee based on transaction type\n    if is_atm:\n        fee = Decimal('3.00') + (amount * Decimal('0.01'))\n    else:\n        if card_tier.lower() == 'voyager':\n            fee = Decimal('0.00')\n        else:\n            fee = amount * Decimal('0.03')\n    \n    # Round the fee to 2 decimal places, rounding halves up (away from zero)\n    fee = fee.quantize(Decimal('0.01'), rounding=ROUND_UP)\n    return fee\n",
+      "code": "from decimal import Decimal, ROUND_UP\n\ndef foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:\n    # Handle case where amount is zero or negative\n    if amount <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    # Check if merchant country is US (case insensitive)\n    if merchant_country.lower() == \"us\":\n        return Decimal(\"0.00\")\n    \n    # Calculate fee based on transaction type\n    if is_atm:\n        # ATM withdrawal: flat $3 + 1% of amount\n        fee = Decimal(\"3.00\") + (amount * Decimal(\"0.01\"))\n    else:\n        # Purchase: 3% of amount; Voyager tier pays no fee\n        if card_tier.lower() == \"voyager\":\n            fee = Decimal(\"0.00\")\n        else:\n            fee = amount * Decimal(\"0.03\")\n    \n    # Round the fee to 2 decimal places with halves rounding up\n    fee = fee.quantize(Decimal(\"0.01\"), rounding=ROUND_UP)\n    return fee\n\n# Example usage (uncomment for testing):\n# print(foreign_transaction_fee(Decimal(\"100.00\"), \"classic\", False, \"FR\"))  # Should return Decimal(\"3.00\")\n# print(foreign_transaction_fee(Decimal(\"100.00\"), \"classic\", False, \"US\"))  # Should return Decimal(\"0.00\")\n# print(foreign_transaction_fee(Decimal(\"200.00\"), \"classic\", True, \"MX\"))   # Should return Decimal(\"5.00\")\n",
       "passed": 3,
       "total": 3,
       "failures": [],
-      "error": null
+      "error": null,
+      "lesson": null
     }
   ]
 }

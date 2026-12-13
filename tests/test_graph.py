@@ -118,7 +118,7 @@ class PassingCodeTest(unittest.TestCase):
         self.assertIn("def foreign_transaction_fee", self.fake.prompts[0])
 
     def test_trace_is_json_serialisable(self):
-        json.dumps({"task_id": "RS-01", "lessons": self.final["lessons"], "attempts": self.final["attempts"]})
+        json.dumps(reflexion_graph.build_trace("RS-01", self.final))
 
 
 class StopRuleTest(unittest.TestCase):
@@ -250,6 +250,62 @@ class FailingCodeTest(unittest.TestCase):
         self.assertEqual(first["passed"], 0)
         self.assertIsNone(first["total"])
         self.assertIn("SyntaxError", first["error"])
+
+
+class TokenCountingFakeLLM(FakeLLM):
+    """Like FakeLLM, but also adds to oneshot's USAGE the way the real ask_llm does (10 in, 5 out per call)."""
+
+    def __call__(self, prompt):
+        reflexion_graph.USAGE["calls"] += 1
+        reflexion_graph.USAGE["prompt_tokens"] += 10
+        reflexion_graph.USAGE["completion_tokens"] += 5
+        return super().__call__(prompt)
+
+
+class TraceTest(unittest.TestCase):
+    """PLAN.md Task 8: the trace pairs each attempt with its lesson and records the task's calls and tokens."""
+
+    TRACE_KEYS = {"task_id", "model", "max_attempts", "solved_visible", "stop_reason", "usage", "lessons", "attempts"}
+
+    def setUp(self):
+        saved = dict(reflexion_graph.USAGE)
+        self.addCleanup(reflexion_graph.USAGE.update, saved)
+
+    def test_each_attempt_carries_the_lesson_written_after_it(self):
+        lessons = ["Lesson after attempt 1.", "Lesson after attempt 2."]
+        final = run_graph("RS-01", FakeLLM(WRONG_RS01, BROKEN_RS01, GOOD_RS01, lesson=lessons))
+        trace = reflexion_graph.build_trace("RS-01", final)
+        self.assertEqual(set(trace), self.TRACE_KEYS)
+        self.assertEqual([a["lesson"] for a in trace["attempts"]], lessons + [None])   # last attempt passed
+        self.assertEqual([a["passed"] for a in trace["attempts"]], [1, 0, 3])
+        self.assertEqual(set(trace["attempts"][0]), ATTEMPT_KEYS | {"lesson"})
+        self.assertNotIn("lesson", final["attempts"][0])                                # state is not changed
+        json.dumps(trace)
+
+    def test_usage_is_this_tasks_share_of_the_running_total(self):
+        reflexion_graph.USAGE.update(calls=100, prompt_tokens=1000, completion_tokens=500)  # earlier tasks
+        with mock.patch.object(reflexion_graph, "ask_llm", TokenCountingFakeLLM(WRONG_RS01, GOOD_RS01)):
+            final = reflexion_graph.solve("RS-01")
+        # generate, reflect, generate = 3 calls x (10 in, 5 out)
+        self.assertEqual(final["usage"], {"calls": 3, "prompt_tokens": 30, "completion_tokens": 15})
+        self.assertEqual(reflexion_graph.build_trace("RS-01", final)["usage"], final["usage"])
+
+    def test_calls_are_counted_even_without_token_data(self):
+        final = run_graph("RS-01", FakeLLM(WRONG_RS01))     # plain fake: USAGE untouched
+        n = reflexion_graph.MAX_ATTEMPTS
+        self.assertEqual(final["usage"], {"calls": 2 * n - 1, "prompt_tokens": 0, "completion_tokens": 0})
+
+    def test_stop_reason(self):
+        defaults = {"MAX_ATTEMPTS": 4, "MAX_CALLS_PER_TASK": 12}
+        cases = [(FakeLLM(GOOD_RS01), defaults, "passed"),
+                 (FakeLLM(WRONG_RS01), defaults, "max_attempts"),
+                 (FakeLLM(WRONG_RS01), dict(defaults, MAX_CALLS_PER_TASK=3), "call_budget")]
+        for fake, overrides, expected in cases:
+            with self.subTest(expected=expected), mock.patch.multiple(reflexion_graph, **overrides):
+                final = run_graph("RS-01", fake)
+                trace = reflexion_graph.build_trace("RS-01", final)
+                self.assertEqual(trace["stop_reason"], expected)
+                self.assertEqual(trace["solved_visible"], expected == "passed")
 
 
 class MemoryTest(unittest.TestCase):

@@ -1,26 +1,30 @@
 from decimal import Decimal, ROUND_UP
 
 def foreign_transaction_fee(amount: Decimal, card_tier: str, is_atm: bool, merchant_country: str) -> Decimal:
-    # Rule 2: Zero or negative amount
-    if amount <= Decimal('0.00'):
-        return Decimal('0.00')
+    # Handle case where amount is zero or negative
+    if amount <= Decimal("0.00"):
+        return Decimal("0.00")
     
-    # Rule 3: Merchant country is US
-    if merchant_country.lower() == 'us':
-        return Decimal('0.00')
+    # Check if merchant country is US (case insensitive)
+    if merchant_country.lower() == "us":
+        return Decimal("0.00")
     
-    # Initialize fee variable
-    fee = Decimal('0.00')
-    
-    # Determine fee based on transaction type
+    # Calculate fee based on transaction type
     if is_atm:
-        fee = Decimal('3.00') + (amount * Decimal('0.01'))
+        # ATM withdrawal: flat $3 + 1% of amount
+        fee = Decimal("3.00") + (amount * Decimal("0.01"))
     else:
-        if card_tier.lower() == 'voyager':
-            fee = Decimal('0.00')
+        # Purchase: 3% of amount; Voyager tier pays no fee
+        if card_tier.lower() == "voyager":
+            fee = Decimal("0.00")
         else:
-            fee = amount * Decimal('0.03')
+            fee = amount * Decimal("0.03")
     
-    # Round the fee to 2 decimal places, rounding halves up (away from zero)
-    fee = fee.quantize(Decimal('0.01'), rounding=ROUND_UP)
+    # Round the fee to 2 decimal places with halves rounding up
+    fee = fee.quantize(Decimal("0.01"), rounding=ROUND_UP)
     return fee
+
+# Example usage (uncomment for testing):
+# print(foreign_transaction_fee(Decimal("100.00"), "classic", False, "FR"))  # Should return Decimal("3.00")
+# print(foreign_transaction_fee(Decimal("100.00"), "classic", False, "US"))  # Should return Decimal("0.00")
+# print(foreign_transaction_fee(Decimal("200.00"), "classic", True, "MX"))   # Should return Decimal("5.00")
