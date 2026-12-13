@@ -7,7 +7,7 @@ retries with every lesson in the prompt. It's measured against asking the same m
 **Result (check suite, average of 3 runs): one-shot 13.7/20 → Reflexion 15.3/20.**
 Full results, lessons and failures: [`submission/REPORT.md`](submission/REPORT.md).
 
-**Demo video (5 min):** _link to be added_
+**Demo video (6.5 min):** [watch on Google Drive](https://drive.google.com/file/d/1m40PmzW59yqNMCa5n0yCdcF5C6VIWWKD/view?usp=sharing)
 
 ## Setup
 
