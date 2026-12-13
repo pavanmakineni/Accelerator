@@ -45,7 +45,7 @@ python -m unittest discover tests
 python -c "from starter.reflexion_graph import build_graph; build_graph(); print('ok')"
 
 # run (each costs API calls)
-python starter/oneshot.py [RS-01 ...]          # -> runs/oneshot/RS-xx.py
+python starter/oneshot.py [RS-01 ...]          # -> runs/oneshot/RS-xx.py + usage.json (calls/tokens)
 python starter/reflexion_graph.py RS-09        # one task, quick check after a change
 python starter/reflexion_graph.py              # all 20 -> runs/reflexion/RS-xx.py + traces/RS-xx.json
 

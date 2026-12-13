@@ -38,7 +38,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: new `tests/__init__.py`, `tests/test_graph.py`; CLAUDE.md commands (`python -m unittest discover tests`).
   - Verify: test asserts `solve("RS-01")` returns 1 attempt with the expected trace keys.
 
-- [ ] **Task 4: Cost guard part 1: usage counter**
+- [x] **Task 4: Cost guard part 1: usage counter**
+  - Done (13 Dec): `USAGE` dict in `starter/oneshot.py` counts calls + prompt/completion tokens in `ask_llm` (shared by both approaches); one-shot prints totals and writes `runs/oneshot/usage.json`; 4 offline tests in `tests/test_usage.py`.
   - Goal: count calls and tokens for every LLM call.
   - Files: `starter/oneshot.py` (module-level `USAGE` dict, `ask_llm` adds `resp.usage`; signature unchanged);
     new `tests/test_usage.py` (stub `client.chat.completions.create`).

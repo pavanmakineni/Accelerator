@@ -4,7 +4,7 @@
     python starter/oneshot.py RS-01 RS-09    # some tasks
     MODEL=gpt-4o-mini python starter/oneshot.py
 """
-import os, re, sys
+import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from harness.runner import TASKS
@@ -16,6 +16,9 @@ load_dotenv(os.path.join(ROOT, ".env"))   # OPENAI_API_KEY from .env; an exporte
 MODEL = os.environ.get("MODEL", "gpt-4o-mini")
 client = OpenAI()   # reads OPENAI_API_KEY
 
+# Cost guard: running totals for every successful ask_llm call in this process (one-shot and Reflexion).
+USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+
 
 def ask_llm(prompt: str) -> str:
     resp = client.chat.completions.create(
@@ -25,6 +28,10 @@ def ask_llm(prompt: str) -> str:
             {"role": "user", "content": prompt},
         ],
     )
+    USAGE["calls"] += 1
+    if resp.usage:   # the API may omit usage; still count the call
+        USAGE["prompt_tokens"] += resp.usage.prompt_tokens or 0
+        USAGE["completion_tokens"] += resp.usage.completion_tokens or 0
     return resp.choices[0].message.content
 
 
@@ -43,6 +50,9 @@ def main(ids):
         code = extract_code(ask_llm(prompt))
         open(os.path.join(out, f"{tid}.py"), "w").write(code)
         print("wrote", tid)
+    json.dump(dict(model=MODEL, tasks=list(ids), **USAGE), open(os.path.join(out, "usage.json"), "w"), indent=2)
+    print(f"usage: {USAGE['calls']} calls, {USAGE['prompt_tokens']} prompt + "
+          f"{USAGE['completion_tokens']} completion tokens -> {os.path.relpath(out, ROOT)}/usage.json")
 
 
 if __name__ == "__main__":
