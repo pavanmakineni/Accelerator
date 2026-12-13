@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-03",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 361,
+    "completion_tokens": 267
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date, timedelta\n\ndef add_business_days(start: date, n: int, holidays: set) -> date:\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    \n    # Function to check if a day is a business day\n    def is_business_day(check_date: date) -> bool:\n        return check_date.weekday() < 5 and check_date not in holidays\n    \n    # Start from the day after 'start'\n    current_date = start + timedelta(days=1)\n    \n    if n == 0:\n        return current_date if is_business_day(current_date) else get_next_business_day(current_date)\n\n    # Count business days\n    business_days_added = 0\n    while business_days_added < n:\n        if is_business_day(current_date):\n            business_days_added += 1\n        if business_days_added < n:  # Only move to the next day if we haven't reached n\n            current_date += timedelta(days=1)\n\n    return current_date\n\ndef get_next_business_day(start: date) -> date:\n    current_date = start\n    while not (current_date.weekday() < 5):  # While not a business day\n        current_date += timedelta(days=1)\n    return current_date\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

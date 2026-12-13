@@ -1,33 +1,49 @@
 from decimal import Decimal
 from datetime import datetime, timezone, timedelta
 
+def is_dst(dt: datetime) -> bool:
+    """Determine if the given datetime is in Daylight Saving Time."""
+    year = dt.year
+    # Second Sunday in March
+    dst_start = datetime(year, 3, 14, 2, 0, 0, tzinfo=timezone.utc)
+    dst_start -= timedelta(days=dst_start.weekday() + 2)  # Go back to second Sunday
+    
+    # First Sunday in November
+    dst_end = datetime(year, 11, 7, 2, 0, 0, tzinfo=timezone.utc)
+    dst_end -= timedelta(days=dst_end.weekday() + 1)  # Go back to first Sunday
+
+    return dst_start <= dt < dst_end
+
 def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
-    # Rule 1: Check if the amount is greater than zero and a multiple of $20
-    if amount <= 0 or amount % Decimal('20') != 0:
+    # Rule 1: Check if amount is a positive whole multiple of $20
+    if amount <= 0 or amount % 20 != 0:
         return False
-    
-    # Convert UTC datetime to New York time
-    UTC_OFFSET = timedelta(hours=-5)  # Standard time offset
-    DST_OFFSET = timedelta(hours=-4)  # Daylight saving time offset
-    at_ny = at.astimezone(timezone(UTC_OFFSET))  # Initially assume standard time
-    ny_date = at_ny.date()
 
-    # Adjust for daylight saving time
-    if (ny_date >= datetime(at.year, 3, 14, tzinfo=timezone.utc).date() and
-            ny_date < datetime(at.year, 11, 7, tzinfo=timezone.utc).date()):
-        at_ny = at.astimezone(timezone(DST_OFFSET))  # Apply DST
+    # Define New York time offset (EST is UTC-5, EDT is UTC-4)
+    if is_dst(at):
+        ny_offset = timedelta(hours=-4)
     else:
-        at_ny = at.astimezone(timezone(UTC_OFFSET))  # Standard time
+        ny_offset = timedelta(hours=-5)
 
-    # Calculate the total withdrawals for the same New York date
-    total_withdrawn = Decimal('0.00')
+    # Convert UTC time to New York time
+    at_ny = at + ny_offset
+
+    # Get the New York date
+    at_ny_date = at_ny.date()
+
+    # Calculate the total withdrawals for the current New York date
+    total_withdrawn = Decimal("0.00")
     
-    for timestamp, withdrawal_amount in history:
-        withdrawal_ny = timestamp.astimezone(timezone(DST_OFFSET if (timestamp.date() >= datetime(timestamp.year, 3, 14).date() and
-                                                                            timestamp.date() < datetime(timestamp.year, 11, 7).date())
-                                                              else UTC_OFFSET))
-        if withdrawal_ny.date() == at_ny.date():
-            total_withdrawn += withdrawal_amount
+    for timestamp, amt in history:
+        # Convert timestamp to New York time
+        history_ny = timestamp + ny_offset
+        
+        # Only consider withdrawals from the same New York date
+        if history_ny.date() == at_ny_date:
+            total_withdrawn += amt
 
-    # Rule 2: Check if total withdrawn plus new amount is within the daily limit
-    return total_withdrawn + amount <= Decimal('500.00')
+    # Rule 2: Check if total withdrawals plus new amount exceed $500.00
+    if total_withdrawn + amount > Decimal("500.00"):
+        return False
+
+    return True

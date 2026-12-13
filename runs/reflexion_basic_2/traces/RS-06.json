@@ -1,0 +1,41 @@
+{
+  "task_id": "RS-06",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 1938,
+    "completion_tokens": 764
+  },
+  "lessons": [
+    "The code broke Rule 5, which states that spaces and hyphens should retain their original positions. The issue arose because the masking logic incorrectly replaced spaces with asterisks in the masked PAN instead of keeping them intact, resulting in an erroneous output. To fix this, revise the masking logic to ensure that only the positions of the first 6 and last 4 digits are populated with actual digits, while maintaining the original layout of spaces and hyphens throughout the string."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "def mask_pan(pan: str) -> str:\n    # Step 1: Strip leading and trailing whitespace\n    pan = pan.strip()\n    \n    # Step 2: Validate characters and count digits\n    digits = []\n    for char in pan:\n        if char.isdigit():\n            digits.append(char)\n        elif char not in (' ', '-'):\n            raise ValueError(\"Invalid character in PAN\")\n    \n    num_digits = len(digits)\n    \n    # Step 3: Validate number of digits\n    if num_digits < 13 or num_digits > 19:\n        raise ValueError(\"The PAN must have between 13 and 19 digits\")\n    \n    # Step 4: Mask the PAN\n    masked_pan = []\n    for char in pan:\n        if char.isdigit():\n            if len(masked_pan) < 6 or len(masked_pan) >= num_digits - 4:\n                masked_pan.append(char)\n            else:\n                masked_pan.append('*')\n        else:\n            masked_pan.append(char)\n    \n    return ''.join(masked_pan)\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))  # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))  # -> \"4111 11** **** 1111\"\n    try:\n        print(mask_pan(\"4111a11111111111\"))  # -> ValueError is raised\n    except ValueError as e:\n        print(e)\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "mask_pan(\"4111 1111 1111 1111\")",
+          "message": "expected '4111 11** **** 1111', got '4111 1*** **11 1111'"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 5, which states that spaces and hyphens should retain their original positions. The issue arose because the masking logic incorrectly replaced spaces with asterisks in the masked PAN instead of keeping them intact, resulting in an erroneous output. To fix this, revise the masking logic to ensure that only the positions of the first 6 and last 4 digits are populated with actual digits, while maintaining the original layout of spaces and hyphens throughout the string."
+    },
+    {
+      "n": 2,
+      "code": "def mask_pan(pan: str) -> str:\n    # Step 1: Strip leading and trailing whitespace\n    pan = pan.strip()\n    \n    # Step 2: Validate characters and count digits\n    digits = []\n    for char in pan:\n        if char.isdigit():\n            digits.append(char)\n        elif char not in (' ', '-'):\n            raise ValueError(\"Invalid character in PAN\")\n    \n    num_digits = len(digits)\n    \n    # Step 3: Validate number of digits\n    if num_digits < 13 or num_digits > 19:\n        raise ValueError(\"The PAN must have between 13 and 19 digits\")\n    \n    # Step 4: Mask the PAN while preserving spaces and hyphens\n    masked_pan = []\n    digit_count = 0\n    \n    for char in pan:\n        if char.isdigit():\n            if digit_count < 6 or digit_count >= num_digits - 4:\n                masked_pan.append(char)\n            else:\n                masked_pan.append('*')\n            digit_count += 1\n        else:\n            masked_pan.append(char)  # Preserve spaces and hyphens\n            \n    return ''.join(masked_pan)\n\n# Example Usage\nif __name__ == \"__main__\":\n    print(mask_pan(\"4111111111111111\"))  # -> \"411111******1111\"\n    print(mask_pan(\"4111 1111 1111 1111\"))  # -> \"4111 11** **** 1111\"\n    try:\n        print(mask_pan(\"4111a11111111111\"))  # -> ValueError is raised\n    except ValueError as e:\n        print(e)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

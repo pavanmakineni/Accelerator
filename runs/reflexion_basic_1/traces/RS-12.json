@@ -1,0 +1,41 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 3363,
+    "completion_tokens": 1234
+  },
+  "lessons": [
+    "The code broke Rule V2 by not properly checking card-present transactions in different countries: it fails to account for the case where two transactions from the same country are separated by time. The current implementation only looks for pairs of transactions within the same list of country transactions, which may inadvertently skip valid pairs from different countries. To fix this, ensure that when checking for V2, you compare each transaction against all others, regardless of their country, while keeping track of which countries they've originated from."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom collections import defaultdict\n\ndef velocity_flags(txns: list) -> list:\n    v1_threshold = Decimal(\"1000.00\")\n    v1_transactions = []\n    v2_transactions = defaultdict(list)\n    \n    # Separate transactions by type\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions[txn['country'].lower()].append(txn)\n\n    # Check for V1\n    v1_fired = False\n    if len(v1_transactions) >= 3:\n        for i in range(len(v1_transactions)):\n            current_window = []\n            total_amount = Decimal('0.00')\n            for j in range(i, len(v1_transactions)):\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() <= 600: # 10 minutes in seconds\n                    current_window.append(v1_transactions[j])\n                    total_amount += v1_transactions[j]['amount']\n                else:\n                    break\n            \n            if len(current_window) >= 3 and total_amount > v1_threshold:\n                v1_fired = True\n                break\n\n    # Check for V2\n    v2_fired = False\n    for countries, transactions in v2_transactions.items():\n        if len(transactions) >= 2:\n            for i in range(len(transactions)):\n                for j in range(i + 1, len(transactions)):\n                    if (transactions[j]['ts'] - transactions[i]['ts']).total_seconds() <= 3600: # 60 minutes in seconds\n                        v2_fired = True\n                        break\n                if v2_fired:\n                    break\n        if v2_fired:\n            break\n\n    # Prepare result\n    result = []\n    if v1_fired:\n        result.append(\"V1\")\n    if v2_fired:\n        result.append(\"V2\")\n\n    return sorted(result)\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_2",
+          "call": "velocity_flags([{\"ts\": datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc), \"amount\": Decimal(\"50\"), \"channel\": \"cp\", \"country\": \"US\"}, {\"ts\": datetime(2026, 11, 25, 10, 45, tzinfo=timezone.utc), \"amount\": Decimal(\"60\"), \"channel\": \"cp\", \"country\": \"MX\"}])",
+          "message": "expected ['V2'], got []"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule V2 by not properly checking card-present transactions in different countries: it fails to account for the case where two transactions from the same country are separated by time. The current implementation only looks for pairs of transactions within the same list of country transactions, which may inadvertently skip valid pairs from different countries. To fix this, ensure that when checking for V2, you compare each transaction against all others, regardless of their country, while keeping track of which countries they've originated from."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom itertools import combinations\n\ndef velocity_flags(txns: list) -> list:\n    v1_threshold = Decimal(\"1000.00\")\n    v1_transactions = []\n    v2_transactions = []\n\n    # Separate transactions by type\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    # Check for V1\n    v1_fired = False\n    if len(v1_transactions) >= 3:\n        for i in range(len(v1_transactions)):\n            current_window = []\n            total_amount = Decimal('0.00')\n            for j in range(i, len(v1_transactions)):\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() <= 600:  # 10 minutes in seconds\n                    current_window.append(v1_transactions[j])\n                    total_amount += v1_transactions[j]['amount']\n                else:\n                    break\n\n            if len(current_window) >= 3 and total_amount > v1_threshold:\n                v1_fired = True\n                break\n\n    # Check for V2\n    v2_fired = False\n    if len(v2_transactions) >= 2:\n        for (txn1, txn2) in combinations(v2_transactions, 2):\n            if (txn1['ts'] - txn2['ts']).total_seconds() <= 3600:  # 60 minutes in seconds\n                if txn1['country'].lower() != txn2['country'].lower():  # Ensure different countries (case insensitive)\n                    v2_fired = True\n                    break\n        if v2_fired:\n            # No need to check further once V2 condition is satisfied\n            pass\n\n    # Prepare result\n    result = []\n    if v1_fired:\n        result.append(\"V1\")\n    if v2_fired:\n        result.append(\"V2\")\n\n    return sorted(result)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

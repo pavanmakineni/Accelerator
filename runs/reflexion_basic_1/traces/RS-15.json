@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-15",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 410,
+    "completion_tokens": 419
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\nfrom collections import defaultdict\n\ndef cashback(transactions: list) -> Decimal:\n    # Set the cashback rates\n    cashback_rates = {\n        'dining': (Decimal(\"0.03\"), Decimal(\"1500.00\"), Decimal(\"0.01\")),\n        'grocery': (Decimal(\"0.02\"), Decimal(\"Infinity\"), Decimal(\"0.00\")),\n    }\n    default_rate = (Decimal(\"0.01\"), Decimal(\"Infinity\"), Decimal(\"0.00\"))\n    \n    # Store the net spend for each category and quarter\n    net_spend = defaultdict(Decimal)\n\n    for transaction in transactions:\n        transaction_date, category, amount = transaction\n        quarter = (transaction_date.month - 1) // 3 + 1\n        year = transaction_date.year\n        period = (year, quarter)\n\n        # Normalize category name for case insensitivity\n        category_lower = category.lower()\n\n        # Accumulate net spending (purchases minus refunds)\n        net_spend[(period, category_lower)] += amount\n\n    total_cashback = Decimal(\"0.00\")\n    \n    for (period, category), amount in net_spend.items():\n        if amount > 0:\n            rate_info = cashback_rates.get(category, default_rate)\n            primary_rate, cap, secondary_rate = rate_info\n\n            # Calculate cashback for the primary category limit\n            if amount <= cap:\n                cashback = amount * primary_rate\n            else:\n                cashback = cap * primary_rate + (amount - cap) * secondary_rate\n\n            total_cashback += cashback\n\n    # Truncate to two decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    \n    return total_cashback\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

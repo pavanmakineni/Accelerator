@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-19",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 452,
+    "completion_tokens": 274
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import date\n\ndef dormancy_status(account_opened: date, events: list, today: date) -> str:\n    # Valid customer-initiated event types\n    valid_events = {\"deposit\", \"withdrawal\", \"transfer\", \"login\", \"contact\"}\n    \n    # Extract dates of customer-initiated events that are not in the future\n    activity_dates = [\n        event_date for event_date, event_type in events \n        if event_type in valid_events and event_date <= today\n    ]\n    \n    # Determine the last activity date\n    if activity_dates:\n        last_activity = max(activity_dates)\n    else:\n        last_activity = account_opened\n    \n    # Calculate days inactive\n    days_inactive = (today - last_activity).days\n    \n    # Determine the dormancy status based on days inactive\n    if days_inactive >= 1095:\n        return \"escheat_review\"\n    elif days_inactive >= 365:\n        return \"dormant\"\n    else:\n        return \"active\"\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

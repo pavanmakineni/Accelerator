@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-15",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 410,
+    "completion_tokens": 500
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_DOWN\nfrom datetime import date\n\ndef cashback(transactions: list) -> Decimal:\n    quarters = {}\n    \n    # Classify transactions into quarters and categories\n    for transaction_date, category, amount in transactions:\n        # Convert category to lowercase for case insensitive comparison\n        category = category.lower()\n        \n        # Calculate the quarter (1-4)\n        quarter = (transaction_date.month - 1) // 3 + 1\n        year = transaction_date.year\n        \n        # Create a key for the quarter in the format YYYY-Q\n        quarter_key = (year, quarter)\n        \n        if quarter_key not in quarters:\n            quarters[quarter_key] = {}\n        \n        # Initialize category if not yet present\n        if category not in quarters[quarter_key]:\n            quarters[quarter_key][category] = Decimal('0.00')\n        \n        # Update the net amount\n        quarters[quarter_key][category] += amount\n    \n    total_cashback = Decimal('0.00')\n\n    # Calculate cashback for each quarter\n    for (year, quarter), categories in quarters.items():\n        for category, net_amount in categories.items():\n            if net_amount <= 0:\n                continue\n            \n            if category == 'dining':\n                # Calculate dining cashback\n                if net_amount <= Decimal('1500.00'):\n                    cashback_amount = net_amount * Decimal('0.03')\n                else:\n                    cashback_amount = (Decimal('1500.00') * Decimal('0.03')) + ((net_amount - Decimal('1500.00')) * Decimal('0.01'))\n            elif category == 'grocery':\n                # Calculate grocery cashback\n                cashback_amount = net_amount * Decimal('0.02')\n            else:\n                # Other categories\n                cashback_amount = net_amount * Decimal('0.01')\n            \n            total_cashback += cashback_amount\n    \n    # Truncate total cashback to 2 decimal places\n    total_cashback = total_cashback.quantize(Decimal('0.01'), rounding=ROUND_DOWN)\n    \n    return total_cashback\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

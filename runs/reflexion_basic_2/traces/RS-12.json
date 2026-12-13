@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 664,
+    "completion_tokens": 423
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timedelta, timezone\n\ndef velocity_flags(txns: list) -> list:\n    v1_fired = False\n    v2_fired = False\n    \n    # Extract relevant transactions for V1 and V2\n    cnp_txns = [txn for txn in txns if txn['channel'] == 'cnp']\n    cp_txns = [txn for txn in txns if txn['channel'] == 'cp']\n    \n    # Check for V1\n    if len(cnp_txns) >= 3:\n        # Sorting the transactions by timestamp\n        cnp_txns.sort(key=lambda x: x['ts'])\n        for i in range(len(cnp_txns) - 2):\n            txn1 = cnp_txns[i]\n            txn3 = cnp_txns[i + 2]\n            time_diff = txn3['ts'] - txn1['ts']\n            total_amount = sum(txn['amount'] for txn in cnp_txns[i:i + 3])\n            if time_diff <= timedelta(minutes=10) and total_amount > Decimal('1000.00'):\n                v1_fired = True\n                break\n\n    # Check for V2\n    if len(cp_txns) >= 2:\n        for i in range(len(cp_txns)):\n            for j in range(i + 1, len(cp_txns)):\n                txn1 = cp_txns[i]\n                txn2 = cp_txns[j]\n                time_diff = txn2['ts'] - txn1['ts']\n                if time_diff <= timedelta(minutes=60) and txn1['country'].lower() != txn2['country'].lower():\n                    v2_fired = True\n                    break\n            if v2_fired:\n                break\n\n    # Collect firing rule IDs\n    fired_rules = []\n    if v1_fired:\n        fired_rules.append(\"V1\")\n    if v2_fired:\n        fired_rules.append(\"V2\")\n\n    return sorted(fired_rules)\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -72,7 +72,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `starter/reflexion_graph.py` (`solve` / `__main__`); tests.
   - Verify: trace JSON has `attempts[*].lesson` and `usage.{calls,prompt_tokens,completion_tokens}`.
 
-- [ ] **Task 9: Checkpoint: basic Reflexion measured (no code)**
+- [x] **Task 9: Checkpoint: basic Reflexion measured (no code)**
+  - Done (13 Dec): 3 full runs in `runs/reflexion_basic_{1,2,3}/` scored on check 14 / 16 / 16 (avg **15.3/20**, vs one-shot 13.7) and visible 18 / 19 / 17; 42–50 calls/run (one-shot 20); `runs/reflexion/` = run 1; fixed RS-05/06/11/16, but 7 tasks pass visible yet fail check (RS-09 always), and RS-08/12 regressed.
   - Goal: must-haves complete and measured.
   - Files: `runs/reflexion_basic_{1,2,3}/`.
   - Verify: 3 full runs scored on check; compare with Task 2. Commit.

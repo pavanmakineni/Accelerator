@@ -1,0 +1,79 @@
+{
+  "task_id": "RS-13",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": false,
+  "stop_reason": "max_attempts",
+  "usage": {
+    "calls": 7,
+    "prompt_tokens": 6504,
+    "completion_tokens": 1680
+  },
+  "lessons": [
+    "The code broke Rule 3 by incorrectly calculating the difference to save from each transaction. It used `whole_dollar_amount = -1 * int(amount)` to get the whole dollar value, which is flawed because it doesn't handle the decimal portion correctly; instead, it should use `-amount.to_integral_value()`. To fix this, modify the code to round `amount` up to the next whole dollar correctly and ensure that the difference saved is properly calculated.",
+    "The code broke Rule 3, which specifies that each debit is to be rounded up to the next whole dollar, and the difference is saved, meaning a debit of $3.25 saves $0.75. The current implementation incorrectly calculates the rounding by adding 1 to the whole dollar amount and then subtracting the amount, leading to an incorrect difference. To fix this, replace the calculation of the difference with `difference = whole_dollar_amount + 1 + amount` with `difference = whole_dollar_amount + 1 - amount`.",
+    "The code broke Rule 3 by incorrectly calculating the difference for the rounding up; instead of using the correct formula to determine how much to save (which should be the rounded whole dollar amount minus the actual amount), it adds 1 to the whole dollar amount and then subtracts the amount, resulting in incorrect savings calculation. To fix this, ensure that the `difference` is computed by subtracting the negative amount from the next whole dollar amount, specifically `whole_dollar_amount - amount`, and only then check if this difference contributes to the total savings, while also applying the cap of $100.00 correctly."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate how much to save\n            whole_dollar_amount = -1 * int(amount)  # Get the whole dollar amount\n            difference = whole_dollar_amount - amount  # Calculate the difference\n            \n            if difference > 0 and total_saved + difference <= Decimal('100.00'):\n                total_saved += difference\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example calls to verify functionality\nif __name__ == \"__main__\":\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")),\n                          (date(2026, 11, 3), Decimal(\"-4.00\")),\n                          (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n\n    print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('14.26')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 by incorrectly calculating the difference to save from each transaction. It used `whole_dollar_amount = -1 * int(amount)` to get the whole dollar value, which is flawed because it doesn't handle the decimal portion correctly; instead, it should use `-amount.to_integral_value()`. To fix this, modify the code to round `amount` up to the next whole dollar correctly and ensure that the difference saved is properly calculated."
+    },
+    {
+      "n": 2,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate how much to save\n            whole_dollar_amount = -amount.to_integral_value()  # Get the next whole dollar amount\n            difference = whole_dollar_amount + 1 + amount  # Calculate how much to save\n            \n            if difference > 0 and total_saved + difference <= Decimal('100.00'):\n                total_saved += difference\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example calls to verify functionality\nif __name__ == \"__main__\":\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), \n                          (date(2026, 11, 3), Decimal(\"-4.00\")),\n                          (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n\n    print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('2.74')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3, which specifies that each debit is to be rounded up to the next whole dollar, and the difference is saved, meaning a debit of $3.25 saves $0.75. The current implementation incorrectly calculates the rounding by adding 1 to the whole dollar amount and then subtracting the amount, leading to an incorrect difference. To fix this, replace the calculation of the difference with `difference = whole_dollar_amount + 1 + amount` with `difference = whole_dollar_amount + 1 - amount`."
+    },
+    {
+      "n": 3,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate how much to save\n            whole_dollar_amount = -amount.to_integral_value()  # Get the next whole dollar amount\n            difference = whole_dollar_amount + 1 - amount  # Calculate how much to save\n            \n            if difference > 0:\n                if total_saved + difference > Decimal('100.00'):\n                    difference = Decimal('100.00') - total_saved  # Cap the savings at $100.00\n                total_saved += difference\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example calls to verify functionality\nif __name__ == \"__main__\":\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), \n                          (date(2026, 11, 3), Decimal(\"-4.00\")),\n                          (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n\n    print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('17.26')"
+        }
+      ],
+      "error": null,
+      "lesson": "The code broke Rule 3 by incorrectly calculating the difference for the rounding up; instead of using the correct formula to determine how much to save (which should be the rounded whole dollar amount minus the actual amount), it adds 1 to the whole dollar amount and then subtracts the amount, resulting in incorrect savings calculation. To fix this, ensure that the `difference` is computed by subtracting the negative amount from the next whole dollar amount, specifically `whole_dollar_amount - amount`, and only then check if this difference contributes to the total savings, while also applying the cap of $100.00 correctly."
+    },
+    {
+      "n": 4,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef round_up_total(transactions: list, year: int, month: int) -> Decimal:\n    total_saved = Decimal('0.00')\n    \n    for transaction_date, amount in transactions:\n        if transaction_date.year == year and transaction_date.month == month and amount < 0:\n            # Calculate how much to save\n            whole_dollar_amount = -amount.to_integral_value()  # Get the next whole dollar amount\n            difference = whole_dollar_amount + 1 - amount  # Calculate how much to save\n            \n            if difference > 0:\n                # Cap the savings at $100.00\n                if total_saved + difference > Decimal('100.00'):\n                    difference = Decimal('100.00') - total_saved  \n                total_saved += difference\n    \n    return total_saved.quantize(Decimal('0.01'))\n\n# Example calls to verify functionality\nif __name__ == \"__main__\":\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), \n                          (date(2026, 11, 3), Decimal(\"-4.00\")),\n                          (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11))  # -> Decimal(\"1.74\")\n\n    print(round_up_total([(date(2026, 11, 2), Decimal(\"20.00\"))], 2026, 11))  # -> Decimal(\"0.00\")\n\n    print(round_up_total([], 2026, 11))  # -> Decimal(\"0.00\")\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "round_up_total([(date(2026, 11, 2), Decimal(\"-3.25\")), (date(2026, 11, 3), Decimal(\"-4.00\")), (date(2026, 11, 4), Decimal(\"-0.01\"))], 2026, 11)",
+          "message": "expected Decimal('1.74'), got Decimal('17.26')"
+        }
+      ],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

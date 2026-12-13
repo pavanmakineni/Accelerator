@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-12",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 664,
+    "completion_tokens": 535
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import datetime, timezone\nfrom typing import List, Dict\n\ndef velocity_flags(txns: List[Dict]) -> List[str]:\n    v1_flag = False\n    v2_flag = False\n    v1_transactions = []  # for V1 calculations\n    v2_transactions = []  # for V2 calculations\n\n    # Separate transactions into two categories\n    for txn in txns:\n        if txn['channel'] == 'cnp':\n            v1_transactions.append(txn)\n        elif txn['channel'] == 'cp':\n            v2_transactions.append(txn)\n\n    # Check for V1 violations\n    if len(v1_transactions) >= 3:\n        # Sort by timestamp\n        v1_transactions.sort(key=lambda x: x['ts'])\n        for i in range(len(v1_transactions) - 2):\n            for j in range(i + 2, len(v1_transactions)):\n                if (v1_transactions[j]['ts'] - v1_transactions[i]['ts']).total_seconds() <= 600:\n                    total_amount = sum(txn['amount'] for txn in v1_transactions[i:j+1])\n                    if total_amount > Decimal(\"1000.00\"):\n                        v1_flag = True\n                        break\n            if v1_flag:\n                break\n\n    # Check for V2 violations\n    if len(v2_transactions) >= 2:\n        # Sort by timestamp\n        v2_transactions.sort(key=lambda x: x['ts'])\n        for i in range(len(v2_transactions) - 1):\n            for j in range(i + 1, len(v2_transactions)):\n                if (v2_transactions[j]['ts'] - v2_transactions[i]['ts']).total_seconds() <= 3600:\n                    if v2_transactions[i]['country'].lower() != v2_transactions[j]['country'].lower():\n                        v2_flag = True\n                        break\n            if v2_flag:\n                break\n\n    # Collecting results\n    results = []\n    if v1_flag:\n        results.append(\"V1\")\n    if v2_flag:\n        results.append(\"V2\")\n\n    return results\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

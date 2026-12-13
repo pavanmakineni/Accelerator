@@ -1,0 +1,24 @@
+{
+  "task_id": "RS-14",
+  "model": "gpt-4o-mini",
+  "max_attempts": 4,
+  "solved_visible": true,
+  "stop_reason": "passed",
+  "usage": {
+    "calls": 1,
+    "prompt_tokens": 367,
+    "completion_tokens": 285
+  },
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal, ROUND_HALF_UP\n\ndef minimum_payment(new_balance: Decimal, interest_charged: Decimal, fees_charged: Decimal, past_due: Decimal) -> Decimal:\n    if new_balance <= Decimal(\"0.00\"):\n        return Decimal(\"0.00\")\n    \n    base_payment = (new_balance * Decimal(\"0.01\")) + interest_charged + fees_charged\n    if base_payment < Decimal(\"35.00\"):\n        base_payment = Decimal(\"35.00\")\n    \n    min_payment = base_payment + past_due\n    \n    if min_payment > new_balance:\n        min_payment = new_balance\n        \n    return min_payment.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n# Example usages\nif __name__ == \"__main__\":\n    print(minimum_payment(Decimal(\"1000.00\"), Decimal(\"10.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")))  # -> Decimal(\"35.00\")\n    print(minimum_payment(Decimal(\"5000.00\"), Decimal(\"60.00\"), Decimal(\"40.00\"), Decimal(\"0.00\")))  # -> Decimal(\"150.00\")\n    print(minimum_payment(Decimal(\"20.00\"), Decimal(\"0.00\"), Decimal(\"0.00\"), Decimal(\"0.00\")))  # -> Decimal(\"20.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null,
+      "lesson": null
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "model": "gpt-4o-mini",
+  "tasks": [
+    "RS-01",
+    "RS-02",
+    "RS-03",
+    "RS-04",
+    "RS-05",
+    "RS-06",
+    "RS-07",
+    "RS-08",
+    "RS-09",
+    "RS-10",
+    "RS-11",
+    "RS-12",
+    "RS-13",
+    "RS-14",
+    "RS-15",
+    "RS-16",
+    "RS-17",
+    "RS-18",
+    "RS-19",
+    "RS-20"
+  ],
+  "calls": 42,
+  "prompt_tokens": 31387,
+  "completion_tokens": 13418
+}
