@@ -39,11 +39,19 @@ class State(TypedDict):
 
 def generate(state: State) -> dict:
     """Write (or rewrite) the function. On attempt 2+ the prompt must include the lessons."""
+    # Attempt 1 is the exact one-shot prompt, so any gain over one-shot comes from the retries.
     prompt = ("Implement this function in Python 3.9 using only the standard library. "
               "Return one python code block with the full module, imports included.\n\n" + state["spec"])
     if state["lessons"]:
-        # TODO: add the lessons (and maybe the previous code) to the prompt. Wording matters: experiment.
-        pass
+        # Memory: the last attempt and its results, then EVERY lesson so far (numbered, oldest first) last,
+        # so they are the freshest thing the model reads before writing code.
+        lessons = "\n".join(f"{i}. {lesson}" for i, lesson in enumerate(state["lessons"], 1))
+        prompt += (f"\n\n## Your previous attempt\n```python\n{state['code']}\n```\n\n"
+                   f"## Its test results\n{describe_results(state['test_report'])}\n\n"
+                   f"## Lessons from earlier attempts (apply all of them)\n{lessons}\n\n"
+                   "Write a corrected version. Fix every problem the lessons describe, keep what already works, "
+                   "use only the Python 3.9 standard library, and keep the exact function name and signature. "
+                   "Return one python code block with the full module.")
     code = extract_code(ask_llm(prompt))
     return {"code": code, "llm_calls": 1}
 

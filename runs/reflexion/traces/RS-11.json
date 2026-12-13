@@ -1,0 +1,64 @@
+{
+  "task_id": "RS-11",
+  "lessons": [
+    "The code failed to run due to a `ModuleNotFoundError` for the `pytz` module, which violates Rule 2 since it requires handling New York time without relying on external packages. Instead of using `pytz` for time zone conversion, utilize Python's built-in `datetime` and `timezone` classes to manually calculate the New York time offset based on daylight saving time rules, ensuring proper timezone handling directly within the function.",
+    "The code broke Rule 2 by attempting to compare timezone-aware and timezone-naive datetimes, leading to TypeErrors in the tests. The issue arose because the conversion to New York time created a naive datetime, whereas the `submitted_at` parameter remained timezone-aware. To fix this, ensure that both datetimes are timezone-aware by using the `astimezone()` method on `submitted_at` to convert it to New York time, and then perform all comparisons consistently with timezone-aware datetimes.",
+    "The code broke Rule 3 by incorrectly determining the value date for wires submitted before the cutoff on a business day. The mistake lies in mixing the New York time calculation with UTC time when checking against the cutoff, leading to erroneous comparisons. To correct this, ensure that you accurately convert the `submitted_at` datetime into New York time, and consistently use this converted time when evaluating both the cutoff and whether it's a business day."
+  ],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from datetime import datetime, date, timedelta, timezone\nimport pytz\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Convert the submitted_at time to New York time\n    ny_tz = pytz.timezone(\"America/New_York\")\n    submitted_at_ny = submitted_at.astimezone(ny_tz)\n    \n    # Get the New York date\n    ny_date = submitted_at_ny.date()\n    \n    # Cutoff time in New York local time\n    cutoff_time = submitted_at_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n    \n    # Check if the current New York date is a business day\n    is_business_day = (ny_date.weekday() < 5) and (ny_date not in holidays)\n    \n    if submitted_at_ny < cutoff_time and is_business_day:\n        return ny_date  # Wire goes out the same day\n    else:\n        # We need to find the next business day\n        next_business_day = ny_date + timedelta(days=1)\n        while next_business_day.weekday() >= 5 or next_business_day in holidays:\n            next_business_day += timedelta(days=1)\n        return next_business_day\n",
+      "passed": 0,
+      "total": null,
+      "failures": [],
+      "error": "Traceback (most recent call last):\n  File \"/Users/mspk/Documents/Sandeep/Accelerator/Projects/p1b-rulesmith/harness/_child.py\", line 31, in <module>\n    fn = getattr(load(sol_path, \"solution\"), func_name)\n                 ~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/mspk/Documents/Sandeep/Accelerator/Projects/p1b-rulesmith/harness/_child.py\", line 13, in load\n    spec.loader.exec_module(mod)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"<frozen importlib._bootstrap_external>\", line 759, in exec_module\nModuleNotFoundError: No module named 'pytz'\n"
+    },
+    {
+      "n": 2,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Define New York time offset considering standard and daylight saving time\n    # New York UTC offset varies between -5 and -4 hours depending on DST\n    def new_york_offset(dt: datetime) -> timedelta:\n        # DST starts on the second Sunday in March and ends on the first Sunday in November\n        year = dt.year\n        second_sunday_march = datetime(year, 3, 1) + timedelta(days=(6 - datetime(year, 3, 1).weekday()) % 7 + 7)\n        first_sunday_november = datetime(year, 11, 1) + timedelta(days=(6 - datetime(year, 11, 1).weekday()) % 7)\n        \n        if second_sunday_march <= dt < first_sunday_november:\n            return timedelta(hours=-4)  # EDT\n        else:\n            return timedelta(hours=-5)  # EST\n\n    # Convert submitted_at to New York time\n    ny_offset = new_york_offset(submitted_at)\n    submitted_at_ny = submitted_at + ny_offset\n    \n    # Get the New York date\n    ny_date = submitted_at_ny.date()\n    \n    # Cutoff time in New York local time\n    cutoff_time = submitted_at_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n\n    # Check if the current New York date is a business day\n    is_business_day = (ny_date.weekday() < 5) and (ny_date not in holidays)\n    \n    if submitted_at_ny < cutoff_time and is_business_day:\n        return ny_date  # Wire goes out the same day\n    else:\n        # We need to find the next business day\n        next_business_day = ny_date + timedelta(days=1)\n        while next_business_day.weekday() >= 5 or next_business_day in holidays:\n            next_business_day += timedelta(days=1)\n        return next_business_day\n",
+      "passed": 0,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "raised TypeError: can't compare offset-naive and offset-aware datetimes"
+        },
+        {
+          "name": "visible_2",
+          "call": "wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "raised TypeError: can't compare offset-naive and offset-aware datetimes"
+        },
+        {
+          "name": "visible_3",
+          "call": "wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc), set())",
+          "message": "raised TypeError: can't compare offset-naive and offset-aware datetimes"
+        }
+      ],
+      "error": null
+    },
+    {
+      "n": 3,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Convert submitted_at to New York time\n    def new_york_offset(dt: datetime) -> timedelta:\n        # DST starts on the second Sunday in March and ends on the first Sunday in November\n        year = dt.year\n        second_sunday_march = datetime(year, 3, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 3, 1, tzinfo=timezone.utc).weekday()) % 7 + 7)\n        first_sunday_november = datetime(year, 11, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 11, 1, tzinfo=timezone.utc).weekday()) % 7)\n\n        if second_sunday_march <= dt < first_sunday_november:\n            return timedelta(hours=-4)  # EDT\n        else:\n            return timedelta(hours=-5)  # EST\n\n    # Calculate New York time from UTC\n    ny_offset = new_york_offset(submitted_at)\n    submitted_at_ny = submitted_at + ny_offset\n    \n    # Get New York date and cutoff time in New York\n    ny_date = submitted_at_ny.date()\n    cutoff_time = submitted_at_ny.replace(hour=17, minute=0, second=0, microsecond=0, tzinfo=timezone.utc) + ny_offset\n\n    # Check if the current New York date is a business day\n    is_business_day = (ny_date.weekday() < 5) and (ny_date not in holidays)\n    \n    if submitted_at_ny < cutoff_time and is_business_day:\n        return ny_date  # Wire goes out the same day\n    else:\n        # Find the next business day\n        next_business_day = ny_date + timedelta(days=1)\n        while next_business_day.weekday() >= 5 or next_business_day in holidays:\n            next_business_day += timedelta(days=1)\n        return next_business_day\n",
+      "passed": 2,
+      "total": 3,
+      "failures": [
+        {
+          "name": "visible_1",
+          "call": "wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)})",
+          "message": "expected datetime.date(2026, 11, 25), got datetime.date(2026, 11, 27)"
+        }
+      ],
+      "error": null
+    },
+    {
+      "n": 4,
+      "code": "from datetime import datetime, date, timedelta, timezone\n\ndef wire_value_date(submitted_at: datetime, holidays: set) -> date:\n    # Convert submitted_at to New York time\n    def new_york_offset(year: int, month: int, day: int) -> timedelta:\n        # Determine offset based on the date provided\n        dt = datetime(year, month, day, tzinfo=timezone.utc)\n        # Calculate the second Sunday in March\n        second_sunday_march = datetime(year, 3, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 3, 1, tzinfo=timezone.utc).weekday()) % 7 + 7)\n        # Calculate the first Sunday in November\n        first_sunday_november = datetime(year, 11, 1, tzinfo=timezone.utc) + timedelta(days=(6 - datetime(year, 11, 1, tzinfo=timezone.utc).weekday()) % 7)\n\n        if second_sunday_march <= dt < first_sunday_november:\n            return timedelta(hours=-4)  # EDT\n        else:\n            return timedelta(hours=-5)  # EST\n\n    # Get the New York time offset for the submitted date\n    ny_offset = new_york_offset(submitted_at.year, submitted_at.month, submitted_at.day)\n    submitted_at_ny = submitted_at.astimezone(timezone(ny_offset))\n\n    # Get New York date and define the cutoff time (5:00 PM New York time)\n    ny_date = submitted_at_ny.date()\n    cutoff_time_ny = submitted_at_ny.replace(hour=17, minute=0, second=0, microsecond=0)\n\n    # Check if the current New York date is a business day\n    is_business_day = (ny_date.weekday() < 5) and (ny_date not in holidays)\n\n    if submitted_at_ny < cutoff_time_ny and is_business_day:\n        return ny_date  # Wire goes out the same day\n    else:\n        # Find the next business day\n        next_business_day = ny_date + timedelta(days=1)\n        while next_business_day.weekday() >= 5 or next_business_day in holidays:\n            next_business_day += timedelta(days=1)\n        return next_business_day\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null
+    }
+  ]
+}

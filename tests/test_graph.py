@@ -57,7 +57,7 @@ class FakeLLM:
     """Replaces ask_llm for both nodes, told apart by REFLECT_HEADER.
 
     generate calls get the canned code replies in order (repeating the last) and are recorded in .prompts;
-    reflect calls get `lesson` and are recorded in .reflect_prompts.
+    reflect calls get `lesson` (or, if it is a list, its items in order) and are recorded in .reflect_prompts.
     """
 
     def __init__(self, *replies, lesson=LESSON):
@@ -69,6 +69,8 @@ class FakeLLM:
     def __call__(self, prompt):
         if prompt.startswith(reflexion_graph.REFLECT_HEADER):
             self.reflect_prompts.append(prompt)
+            if isinstance(self.lesson, list):
+                return self.lesson[min(len(self.reflect_prompts), len(self.lesson)) - 1]
             return self.lesson
         self.prompts.append(prompt)
         return self.replies[min(len(self.prompts), len(self.replies)) - 1]
@@ -248,6 +250,47 @@ class FailingCodeTest(unittest.TestCase):
         self.assertEqual(first["passed"], 0)
         self.assertIsNone(first["total"])
         self.assertIn("SyntaxError", first["error"])
+
+
+class MemoryTest(unittest.TestCase):
+    """PLAN.md Task 7: attempt 2+ prompts carry every lesson so far, the previous code and its test results."""
+
+    def test_first_attempt_prompt_is_exactly_the_one_shot_prompt(self):
+        # Fair comparison: same prompt as starter/oneshot.py main() for attempt 1.
+        spec = open(os.path.join(ROOT, "tasks", "RS-01_foreign_transaction_fee", "spec.md")).read()
+        one_shot = ("Implement this function in Python 3.9 using only the standard library. "
+                    "Return one python code block with the full module, imports included.\n\n" + spec)
+        fake = FakeLLM(WRONG_RS01, GOOD_RS01)
+        run_graph("RS-01", fake)
+        self.assertEqual(fake.prompts[0], one_shot)
+        self.assertNotIn("Lessons from earlier attempts", fake.prompts[0])
+
+    def test_second_prompt_has_lesson_previous_code_and_results(self):
+        fake = FakeLLM(WRONG_RS01, GOOD_RS01, lesson="Rule 4: purchases pay 3% of the amount.")
+        run_graph("RS-01", fake)
+        second = fake.prompts[1]
+        self.assertIn("Harborline charges a fee", second)                         # spec still there
+        self.assertIn("## Your previous attempt", second)
+        self.assertIn('return Decimal("0.00")', second)                           # the wrong code
+        self.assertIn("expected Decimal('3.00'), got Decimal('0.00')", second)    # its failure
+        self.assertIn("1. Rule 4: purchases pay 3% of the amount.", second)       # numbered lesson
+        self.assertLess(second.index("## Your previous attempt"), second.index("## Lessons from earlier attempts"))
+
+    def test_every_lesson_is_carried_forward_in_order(self):
+        lessons = ["Lesson about rule 2.", "Lesson about rule 6.", "Lesson about rule 7."]
+        fake = FakeLLM(WRONG_RS01, WRONG_RS01, WRONG_RS01, GOOD_RS01, lesson=lessons)
+        final = run_graph("RS-01", fake)
+        self.assertEqual(final["lessons"], lessons)
+        third, fourth = fake.prompts[2], fake.prompts[3]
+        self.assertIn("1. Lesson about rule 2.\n2. Lesson about rule 6.", third)
+        self.assertNotIn("Lesson about rule 7.", third)                           # not written yet
+        self.assertIn("1. Lesson about rule 2.\n2. Lesson about rule 6.\n3. Lesson about rule 7.", fourth)
+
+    def test_load_error_reaches_the_next_prompt(self):
+        fake = FakeLLM(BROKEN_RS01, GOOD_RS01)
+        run_graph("RS-01", fake)
+        self.assertIn("could not be loaded or run", fake.prompts[1])
+        self.assertIn("SyntaxError", fake.prompts[1])
 
 
 if __name__ == "__main__":

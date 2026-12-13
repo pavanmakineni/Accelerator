@@ -59,7 +59,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Verify: fake LLM captures the prompt (contains spec, code, failure message); lesson appended to `lessons`.
     Manual: `python starter/reflexion_graph.py RS-01` shows a sensible lesson in the trace.
 
-- [ ] **Task 7: Generate uses memory**
+- [x] **Task 7: Generate uses memory**
+  - Done (13 Dec): attempt 1 = exact one-shot prompt; attempt 2+ adds previous code, its test results and all lessons numbered (last); 4 new tests; real runs: RS-10 fixed on attempt 2 (pytz lesson), RS-11 fixed on attempt 4 (one lesson per bug), RS-01/RS-09 pass on attempt 1.
   - Goal: attempt 2+ prompt includes all numbered lessons, the previous code and the last failures.
   - Files: `starter/reflexion_graph.py`; tests.
   - Verify: fake LLM captures the attempt-2 prompt (contains lesson 1 and previous code). Manual: run RS-01, RS-09,

@@ -1,0 +1,14 @@
+{
+  "task_id": "RS-09",
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    current_balance = opening_balance\n    total_fees = Decimal(\"0.00\")\n    fees_today = 0\n    last_fee_date = None\n    \n    for transaction in transactions:\n        transaction_date = transaction[\"date\"]\n        amount = transaction[\"amount\"]\n        \n        # Apply transaction\n        current_balance += amount\n        \n        # Check if the transaction is a debit\n        if amount < 0:\n            # Check for overdraft fees\n            if current_balance < Decimal(\"-5.00\") and abs(amount) >= Decimal(\"5.00\"):\n                if last_fee_date != transaction_date:\n                    fees_today = 0  # Reset fee count for a new day\n                    last_fee_date = transaction_date\n                \n                # Apply fee if we haven't reached the max for today\n                if fees_today < 3:\n                    total_fees += Decimal(\"35.00\")\n                    fees_today += 1\n    \n    return total_fees.quantize(Decimal(\"0.01\"))\n\n# Example usage\nif __name__ == \"__main__\":\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]))  # -> Decimal(\"70.00\")\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}]))  # -> Decimal(\"0.00\")\n    print(overdraft_fees(Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]))  # -> Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "failures": [],
+      "error": null
+    }
+  ]
+}
