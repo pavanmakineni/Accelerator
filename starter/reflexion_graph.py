@@ -18,8 +18,13 @@ from starter.oneshot import ask_llm, extract_code
 # Stop rule. 4 attempts matches the mentors' "basic Reflexion" baseline; re-tuned from trace data in PLAN.md Task 15.
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", 4))
 # Cost guard: LLM calls one task may use. Basic Reflexion needs at most 2 per attempt (generate + reflect) = 8;
-# 12 leaves room for the self-test calls added later. Checked before each new round, so a round never starts past it.
+# 12 leaves room for the self-test calls added later.
 MAX_CALLS_PER_TASK = int(os.environ.get("MAX_CALLS_PER_TASK", 12))
+CALLS_PER_RETRY = 2   # reflect + generate: a retry starts only if it fits in the budget, so the budget is never exceeded
+
+# Fixed first line of every reflect prompt (tests use it to tell reflect calls from generate calls).
+REFLECT_HEADER = "You are reviewing a failed attempt at implementing a bank business rule in Python."
+MAX_ERROR_CHARS = 1500   # a traceback's useful part is at the end; keep prompts short
 
 
 class State(TypedDict):
@@ -51,12 +56,32 @@ def evaluate(state: State) -> dict:
     return {"test_report": report, "attempts": [attempt]}
 
 
+def describe_results(report: dict) -> str:
+    """The test report as plain text for a prompt: the load/run error, or one line per failing test."""
+    if report.get("error"):
+        return "The code could not be loaded or run:\n" + report["error"].strip()[-MAX_ERROR_CHARS:]
+    lines = [f"Passed {report.get('passed')} of {report.get('total')} tests. Failures:"]
+    lines += [f"- {f['name']}: {f['call']} -> {f['message']}" for f in report.get("failures", [])]
+    return "\n".join(lines)
+
+
 def reflect(state: State) -> dict:
     """Turn the test failures into a short, specific lesson for the next attempt."""
-    # TODO: build a prompt with the spec, the code and the failures (state["test_report"]).
-    #       Ask for 2-4 sentences: which numbered rule was broken, and what to do differently.
-    lesson = "TODO"
-    return {"lessons": [lesson]}
+    report = state["test_report"]
+    prompt = (f"{REFLECT_HEADER}\n\n"
+              f"## Rule specification\n{state['spec']}\n\n"
+              f"## Code that was tested\n```python\n{state['code']}\n```\n\n"
+              f"## Test results\n{describe_results(report)}\n\n"
+              "Write a lesson for the next attempt as ONE short paragraph of 2-4 sentences: plain text, no list, "
+              "no code block. In it: name the numbered rule from the specification that the code broke "
+              "(for example \"Rule 7\"), or the error that stopped it from running; say why the code got it wrong; "
+              "and say concretely what to do differently.\n"
+              "Constraints the fix must respect: Python 3.9 standard library only (installing packages is not an "
+              "option), and the exact function name and signature from the specification.")
+    lesson = (ask_llm(prompt) or "").strip()
+    if not lesson:   # never store an empty lesson: fall back to the raw test results
+        lesson = "The previous attempt failed. " + describe_results(report)[:300]
+    return {"lessons": [lesson], "llm_calls": 1}
 
 
 def should_continue(state: State) -> str:
@@ -65,7 +90,7 @@ def should_continue(state: State) -> str:
         return "done"
     if len(state["attempts"]) >= MAX_ATTEMPTS:
         return "done"
-    if state["llm_calls"] >= MAX_CALLS_PER_TASK:
+    if state["llm_calls"] + CALLS_PER_RETRY > MAX_CALLS_PER_TASK:   # another retry would go over budget
         return "done"
     return "reflect"
 

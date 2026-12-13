@@ -1,29 +1,27 @@
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 import pytz
 
 def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
-    # Check that amount is positive and a multiple of $20
-    if amount <= 0 or amount % Decimal('20') != 0:
+    # Check if amount is greater than zero and a multiple of $20
+    if amount <= 0 or amount % Decimal("20") != 0:
         return False
     
-    # Define the New York timezone
-    ny_tz = pytz.timezone('America/New_York')
+    # Convert the input UTC time to New York time
+    new_york_tz = pytz.timezone("America/New_York")
+    at_ny = at.astimezone(new_york_tz)
     
-    # Convert `at` to New York time and extract the date
-    ny_date = at.astimezone(ny_tz).date()
-    
-    # Calculate the total approved withdrawals for the New York date
-    total_withdrawn_today = Decimal('0.00')
+    # Calculate the total amount withdrawn on the same New York calendar day
+    total_withdrawn = Decimal("0.00")
+    current_date = at_ny.date()
     
     for timestamp, withdrawal_amount in history:
-        # Convert timestamp to New York time
-        withdrawal_date = timestamp.astimezone(ny_tz).date()
-        if withdrawal_date == ny_date:
-            total_withdrawn_today += withdrawal_amount
-    
-    # Check if total still allows for the new withdrawal
-    if total_withdrawn_today + amount > Decimal('500.00'):
+        withdrawal_date = timestamp.astimezone(new_york_tz).date()
+        if withdrawal_date == current_date:
+            total_withdrawn += withdrawal_amount
+
+    # Check if the new withdrawal would exceed the daily limit
+    if total_withdrawn + amount > Decimal("500.00"):
         return False
     
     return True

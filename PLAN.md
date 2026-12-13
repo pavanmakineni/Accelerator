@@ -52,7 +52,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `starter/reflexion_graph.py`; `tests/test_graph.py`.
   - Verify: always-wrong fake code → exactly MAX_ATTEMPTS attempts; correct code → 1 attempt; tiny budget → stops early.
 
-- [ ] **Task 6: Reflect node**
+- [x] **Task 6: Reflect node**
+  - Done (13 Dec): `reflect` prompts with spec + tested code + failures/error (`describe_results`) for a one-paragraph lesson naming the broken rule, under stdlib/signature constraints; counts 1 call; budget check now stops if a retry (2 calls) would exceed it; 6 new tests; real RS-10 lessons name Rule 3 + `pytz` (not used by generate yet).
   - Goal: a 2–4 sentence lesson naming the numbered rule broken and the fix, from spec + code + failures/`error`.
   - Files: `starter/reflexion_graph.py`; tests.
   - Verify: fake LLM captures the prompt (contains spec, code, failure message); lesson appended to `lessons`.

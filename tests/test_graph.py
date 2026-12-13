@@ -50,16 +50,32 @@ def foreign_transaction_fee(amount, card_tier, is_atm, merchant_country)
 ATTEMPT_KEYS = {"n", "code", "passed", "total", "failures", "error"}
 
 
-class FakeLLM:
-    """Replaces ask_llm: returns canned replies in order (repeating the last) and records every prompt."""
+LESSON = "Rule 7 was broken: round the fee to cents with ROUND_HALF_UP and return exactly two decimal places."
 
-    def __init__(self, *replies):
+
+class FakeLLM:
+    """Replaces ask_llm for both nodes, told apart by REFLECT_HEADER.
+
+    generate calls get the canned code replies in order (repeating the last) and are recorded in .prompts;
+    reflect calls get `lesson` and are recorded in .reflect_prompts.
+    """
+
+    def __init__(self, *replies, lesson=LESSON):
         self.replies = list(replies)
-        self.prompts = []
+        self.lesson = lesson
+        self.prompts = []           # generate prompts
+        self.reflect_prompts = []   # reflect prompts
 
     def __call__(self, prompt):
+        if prompt.startswith(reflexion_graph.REFLECT_HEADER):
+            self.reflect_prompts.append(prompt)
+            return self.lesson
         self.prompts.append(prompt)
         return self.replies[min(len(self.prompts), len(self.replies)) - 1]
+
+    @property
+    def calls(self):
+        return len(self.prompts) + len(self.reflect_prompts)
 
 
 def run_graph(task_id, fake):
@@ -113,7 +129,8 @@ class StopRuleTest(unittest.TestCase):
         self.assertEqual(len(final["attempts"]), n)
         self.assertEqual([a["n"] for a in final["attempts"]], list(range(1, n + 1)))
         self.assertEqual(len(final["lessons"]), n - 1)       # reflect runs between attempts, not after the last
-        self.assertEqual(final["llm_calls"], len(fake.prompts))
+        self.assertEqual(final["llm_calls"], fake.calls)
+        self.assertEqual(final["llm_calls"], 2 * n - 1)       # n generate + (n - 1) reflect calls
         self.assertFalse(final["test_report"]["all_passed"])
 
     def test_wrong_then_right_stops_as_soon_as_it_passes(self):
@@ -127,11 +144,16 @@ class StopRuleTest(unittest.TestCase):
         self.assertEqual(len(final["attempts"]), 2)
         self.assertIsNotNone(final["attempts"][0]["error"])
 
-    def test_call_budget_stops_early(self):
+    def test_call_budget_stops_early_and_is_never_exceeded(self):
+        # A retry costs 2 calls (reflect + generate). Budget 3: attempt 1 (1 call) + one retry (2) = 3, then stop.
+        with mock.patch.object(reflexion_graph, "MAX_CALLS_PER_TASK", 3):
+            final = run_graph("RS-01", FakeLLM(WRONG_RS01))
+        self.assertEqual(final["llm_calls"], 3)
+        self.assertEqual(len(final["attempts"]), 2)
+        # Budget 2: a retry would make 3 calls, so it never starts.
         with mock.patch.object(reflexion_graph, "MAX_CALLS_PER_TASK", 2):
             final = run_graph("RS-01", FakeLLM(WRONG_RS01))
-        self.assertEqual(final["llm_calls"], 2)
-        self.assertEqual(len(final["attempts"]), 2)
+        self.assertEqual((final["llm_calls"], len(final["attempts"])), (1, 1))
 
     def test_router_directly(self):
         sc = reflexion_graph.should_continue
@@ -157,6 +179,58 @@ class StopRuleTest(unittest.TestCase):
              self.assertRaises(GraphRecursionError):
             run_graph("RS-01", fake)
         self.assertLessEqual(len(fake.prompts), reflexion_graph.MAX_ATTEMPTS + 2)
+
+
+class ReflectTest(unittest.TestCase):
+    """PLAN.md Task 6: reflect turns the latest failure into a lesson, from spec + code + test results."""
+
+    def test_lesson_is_appended_to_memory(self):
+        fake = FakeLLM(WRONG_RS01, GOOD_RS01, lesson="  Rule 4: charge 3% on purchases.  \n")
+        final = run_graph("RS-01", fake)
+        self.assertEqual(final["lessons"], ["Rule 4: charge 3% on purchases."])   # whitespace stripped
+        self.assertEqual(final["llm_calls"], 3)                                    # generate, reflect, generate
+
+    def test_prompt_has_spec_code_and_failures(self):
+        fake = FakeLLM(WRONG_RS01, GOOD_RS01)
+        run_graph("RS-01", fake)
+        self.assertEqual(len(fake.reflect_prompts), 1)
+        prompt = fake.reflect_prompts[0]
+        self.assertIn("## Rule specification", prompt)
+        self.assertIn("Harborline charges a fee", prompt)                 # from spec.md
+        self.assertIn('return Decimal("0.00")', prompt)                    # the wrong code that was tested
+        self.assertIn("Passed 1 of 3 tests", prompt)
+        self.assertIn("visible_1", prompt)                                 # a failing test name
+        self.assertIn("expected Decimal('3.00'), got Decimal('0.00')", prompt)
+        self.assertIn("numbered rule", prompt)
+
+    def test_prompt_has_the_error_when_code_does_not_load(self):
+        fake = FakeLLM(BROKEN_RS01, GOOD_RS01)
+        run_graph("RS-01", fake)
+        prompt = fake.reflect_prompts[0]
+        self.assertIn("could not be loaded or run", prompt)
+        self.assertIn("SyntaxError", prompt)
+
+    def test_empty_reply_falls_back_to_the_test_results(self):
+        final = run_graph("RS-01", FakeLLM(WRONG_RS01, GOOD_RS01, lesson="   "))
+        self.assertEqual(len(final["lessons"]), 1)
+        self.assertTrue(final["lessons"][0].startswith("The previous attempt failed."))
+        self.assertIn("visible_1", final["lessons"][0])
+
+    def test_reflect_node_directly(self):
+        state = {"spec": "SPEC TEXT", "code": "CODE TEXT",
+                 "test_report": {"error": "Traceback ...\nModuleNotFoundError: No module named 'pytz'",
+                                 "passed": 0, "total": None, "failures": []}}
+        fake = FakeLLM(lesson="Use zoneinfo, not pytz.")
+        with mock.patch.object(reflexion_graph, "ask_llm", fake):
+            update = reflexion_graph.reflect(state)
+        self.assertEqual(update, {"lessons": ["Use zoneinfo, not pytz."], "llm_calls": 1})
+        self.assertIn("No module named 'pytz'", fake.reflect_prompts[0])
+
+    def test_long_errors_are_trimmed_to_the_end(self):
+        report = {"error": "x" * 5000 + "THE LAST LINE", "passed": 0, "total": None, "failures": []}
+        text = reflexion_graph.describe_results(report)
+        self.assertTrue(text.endswith("THE LAST LINE"))
+        self.assertLess(len(text), reflexion_graph.MAX_ERROR_CHARS + 100)
 
 
 class FailingCodeTest(unittest.TestCase):
