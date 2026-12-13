@@ -100,7 +100,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Verify: fake LLM: agreeing expected → kept; disagreeing → dropped; malformed args → dropped.
     Manual: print trusted tests for RS-01 and sanity-check them against the spec.
 
-- [ ] **Task 13: Wire self-tests into the graph**
+- [x] **Task 13: Wire self-tests into the graph**
+  - Done (13 Dec): entry node `write_tests` (off unless `SELFTEST=1`; on = 2 calls once per task) → `self_tests`/`self_tests_dropped`; `evaluate` adds `run_cases` (skipped if the code can't load), `merge_reports` tags failures by `source` and `all_passed` needs both suites; `rank` = loads, visible, then self; prompts label self-test failures; trace has the self-tests and `selftest`; 10 new tests; real SELFTEST=1 on RS-01/09/12/17: RS-12 retried on a self-test failure and passed, others unchanged (check score not measured yet).
   - Goal: entry `write_tests` → `generate`; `evaluate` runs visible (ground truth) + trusted self-tests with failures
     tagged by `source`; `SELFTEST=0|1` env switch (0 = exactly the Task 9 behaviour).
   - Files: `starter/reflexion_graph.py` (state key `self_tests`); tests.

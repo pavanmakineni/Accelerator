@@ -11,10 +11,11 @@ from unittest import mock
 # Must happen before importing starter.*: oneshot.py builds the OpenAI client at import time.
 # Setting it here also means load_dotenv() will not replace it with the real key from .env.
 os.environ["OPENAI_API_KEY"] = "test-not-a-real-key"
+os.environ["SELFTEST"] = "0"   # basic Reflexion unless a test turns self-tests on (SelfTestGraphTest)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from starter import reflexion_graph  # noqa: E402
+from starter import reflexion_graph, selftests  # noqa: E402
 
 # Test fixtures for RS-01 (written from tasks/RS-01_*/spec.md; not agent output, never copied to runs/).
 GOOD_RS01 = '''```python
@@ -65,19 +66,28 @@ LESSON = "Rule 7 was broken: round the fee to cents with ROUND_HALF_UP and retur
 
 
 class FakeLLM:
-    """Replaces ask_llm for both nodes, told apart by REFLECT_HEADER.
+    """Replaces ask_llm for every node, told apart by each prompt's fixed first line.
 
     generate calls get the canned code replies in order (repeating the last) and are recorded in .prompts;
-    reflect calls get `lesson` (or, if it is a list, its items in order) and are recorded in .reflect_prompts.
+    reflect calls get `lesson` (or, if it is a list, its items in order) and are recorded in .reflect_prompts;
+    the self-test writer gets `self_cases` and the recompute gets `answers` (.write_prompts / .recompute_prompts).
     """
 
-    def __init__(self, *replies, lesson=LESSON):
+    def __init__(self, *replies, lesson=LESSON, self_cases="", answers=()):
         self.replies = list(replies)
         self.lesson = lesson
+        self.self_cases, self.answers = self_cases, list(answers)
         self.prompts = []           # generate prompts
         self.reflect_prompts = []   # reflect prompts
+        self.write_prompts, self.recompute_prompts = [], []
 
     def __call__(self, prompt):
+        if prompt.startswith(selftests.WRITE_HEADER):
+            self.write_prompts.append(prompt)
+            return self.self_cases
+        if prompt.startswith(selftests.RECOMPUTE_HEADER):
+            self.recompute_prompts.append(prompt)
+            return "```python\nANSWERS = " + repr(self.answers) + "\n```"
         if prompt.startswith(reflexion_graph.REFLECT_HEADER):
             self.reflect_prompts.append(prompt)
             if isinstance(self.lesson, list):
@@ -88,7 +98,7 @@ class FakeLLM:
 
     @property
     def calls(self):
-        return len(self.prompts) + len(self.reflect_prompts)
+        return len(self.prompts) + len(self.reflect_prompts) + len(self.write_prompts) + len(self.recompute_prompts)
 
 
 def run_graph(task_id, fake):
@@ -97,9 +107,9 @@ def run_graph(task_id, fake):
 
 
 class GraphStructureTest(unittest.TestCase):
-    def test_graph_has_the_three_nodes(self):
+    def test_graph_has_the_four_nodes(self):
         nodes = set(reflexion_graph.build_graph().get_graph().nodes)
-        self.assertTrue({"generate", "evaluate", "reflect"} <= nodes)
+        self.assertTrue({"write_tests", "generate", "evaluate", "reflect"} <= nodes)
 
 
 class PassingCodeTest(unittest.TestCase):
@@ -277,7 +287,7 @@ class TraceTest(unittest.TestCase):
     """PLAN.md Task 8: the trace pairs each attempt with its lesson and records the task's calls and tokens."""
 
     TRACE_KEYS = {"task_id", "model", "max_attempts", "solved_visible", "stop_reason", "best_attempt", "usage",
-                  "lessons", "attempts"}
+                  "lessons", "attempts", "selftest", "self_tests", "self_tests_dropped"}
 
     def setUp(self):
         saved = dict(reflexion_graph.USAGE)
@@ -365,6 +375,125 @@ class BestSoFarTest(unittest.TestCase):
         self.assertLess(rank(None), rank(no_load))
         self.assertLess(rank(no_load), rank({"passed": 0, "error": None}))
         self.assertLess(rank({"passed": 0, "error": None}), rank({"passed": 1, "error": None}))
+
+
+# Passes all 3 visible tests but lets Voyager skip the ATM fee too (breaks Rule 6): a bug only a self-test can see.
+VOYAGER_BUG_RS01 = '''```python
+from decimal import Decimal, ROUND_HALF_UP
+
+
+def foreign_transaction_fee(amount, card_tier, is_atm, merchant_country):
+    if amount <= 0 or merchant_country.upper() == "US" or card_tier.lower() == "voyager":
+        return Decimal("0.00")
+    fee = Decimal("3.00") + amount * Decimal("0.01") if is_atm else amount * Decimal("0.03")
+    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+```'''
+
+SELF_CASES = """```python
+CASES = [
+    {'name': 'a', 'args': 'Decimal("100.00"), "voyager", True, "FR"', 'expect': 'Decimal("4.00")', 'rule': 'Rule 6'},
+    {'name': 'b', 'args': 'Decimal("50.00"), "classic", False, "us"', 'expect': 'Decimal("0.00")', 'rule': 'Rule 3'},
+]
+```"""
+VISIBLE_ANSWERS = ["Decimal('3.00')", "Decimal('0.00')", "Decimal('5.00')"]   # RS-01's visible tests, recomputed
+AGREE = VISIBLE_ANSWERS + ["Decimal('4.00')", "Decimal('0.00')"]               # both self-tests trusted
+DISAGREE = VISIBLE_ANSWERS + ["Decimal('0.00')", "Decimal('1.50')"]            # neither trusted
+
+
+def self_test_llm(*replies, answers=AGREE):
+    return FakeLLM(*replies, self_cases=SELF_CASES, answers=answers)
+
+
+class SelfTestGraphTest(unittest.TestCase):
+    """PLAN.md Task 13: write_tests runs once, evaluate adds trusted self-tests, all_passed needs both suites."""
+
+    def run_on(self, fake, **overrides):
+        settings = {"SELFTEST": True, "MAX_ATTEMPTS": 4, "MAX_CALLS_PER_TASK": 12}
+        settings.update(overrides)
+        with mock.patch.multiple(reflexion_graph, **settings):
+            return run_graph("RS-01", fake)
+
+    def test_off_means_basic_reflexion(self):
+        fake = self_test_llm(VOYAGER_BUG_RS01, GOOD_RS01)
+        final = run_graph("RS-01", fake)                                   # SELFTEST=0 for this module
+        self.assertEqual((final["self_tests"], fake.write_prompts, final["llm_calls"]), ([], [], 1))
+        self.assertEqual(len(final["attempts"]), 1)                        # the Voyager bug goes unnoticed
+        self.assertNotIn("self_passed", final["attempts"][0])
+
+    def test_tests_are_written_and_filtered_once(self):
+        fake = self_test_llm(GOOD_RS01)
+        final = self.run_on(fake)
+        self.assertEqual([c["name"] for c in final["self_tests"]], ["self_1", "self_2"])
+        self.assertEqual((len(fake.write_prompts), len(fake.recompute_prompts)), (1, 1))
+        self.assertEqual(final["llm_calls"], 3)                            # write + recompute + generate
+        a = final["attempts"][0]
+        self.assertEqual((a["passed"], a["total"], a["self_passed"], a["self_total"]), (3, 3, 2, 2))
+        self.assertTrue(final["test_report"]["all_passed"])
+
+    def test_failing_self_test_forces_a_retry(self):
+        fake = self_test_llm(VOYAGER_BUG_RS01, GOOD_RS01)
+        final = self.run_on(fake)
+        first, second = final["attempts"]
+        self.assertEqual((first["passed"], first["self_passed"]), (3, 1))  # visible all pass, one self-test fails
+        self.assertEqual([(f["source"], f["name"]) for f in first["failures"]], [("self", "self_1")])
+        self.assertEqual((second["passed"], second["self_passed"]), (3, 2))
+        prompt = fake.reflect_prompts[0]
+        self.assertIn("Visible tests (given with the task, always correct): passed 3 of 3.", prompt)
+        self.assertIn("passed 1 of 2.", prompt)
+        self.assertIn('- [self-test] self_1: foreign_transaction_fee(Decimal("100.00"), "voyager", True, "FR") -> '
+                      "expected Decimal('4.00'), got Decimal('0.00')", prompt)
+        self.assertIn("[self-test] self_1", fake.prompts[1])               # the retry prompt sees it too
+        self.assertEqual(len(fake.recompute_prompts), 1)                   # not re-written per attempt
+
+    def test_untrusted_tests_are_not_used(self):
+        fake = self_test_llm(VOYAGER_BUG_RS01, GOOD_RS01, answers=DISAGREE)
+        final = self.run_on(fake)
+        self.assertEqual(final["self_tests"], [])
+        self.assertEqual(len(final["self_tests_dropped"]), 2)
+        self.assertEqual(len(final["attempts"]), 1)                        # back to visible-only behaviour
+        self.assertEqual(final["llm_calls"], 3)
+
+    def test_stuck_on_a_self_test_still_saves_visible_passing_code(self):
+        final = self.run_on(self_test_llm(VOYAGER_BUG_RS01))
+        trace = reflexion_graph.build_trace("RS-01", final)
+        self.assertEqual(trace["stop_reason"], "max_attempts")
+        self.assertTrue(trace["solved_visible"])                           # from the best attempt
+        self.assertTrue(trace["selftest"])
+        self.assertEqual(len(trace["self_tests"]), 2)
+        self.assertEqual(final["llm_calls"], 2 + 4 + 3)                     # self-tests + 4 generate + 3 reflect
+
+    def test_self_test_calls_count_against_the_budget(self):
+        final = self.run_on(self_test_llm(VOYAGER_BUG_RS01), MAX_CALLS_PER_TASK=5)
+        self.assertEqual((final["llm_calls"], len(final["attempts"])), (5, 2))   # 2 + 1, one retry (+2), stop
+
+    def test_code_that_cannot_load_skips_self_tests(self):
+        final = self.run_on(self_test_llm(BROKEN_RS01, GOOD_RS01))
+        first = final["attempts"][0]
+        self.assertIn("SyntaxError", first["error"])
+        self.assertNotIn("self_passed", first)
+        self.assertEqual(final["attempts"][1]["self_passed"], 2)
+
+    def test_rank_puts_visible_tests_first(self):
+        rank = reflexion_graph.rank
+        self.assertGreater(rank({"passed": 3, "self_passed": 0}), rank({"passed": 2, "self_passed": 6}))
+        self.assertGreater(rank({"passed": 3, "self_passed": 2}), rank({"passed": 3, "self_passed": 1}))
+
+    def test_best_never_trades_a_visible_test_for_self_tests(self):
+        # Attempt 1 passes visible (self 1/2); attempts 2-4 ignore the ATM rule and fail a visible test.
+        final = self.run_on(self_test_llm(VOYAGER_BUG_RS01, ALMOST_RS01))
+        self.assertEqual([a["passed"] for a in final["attempts"]], [3, 2, 2, 2])
+        self.assertEqual(final["best"]["n"], 1)
+        self.assertEqual((final["best"]["self_passed"], final["best"]["self_total"]), (1, 2))
+
+    def test_self_test_crash_is_a_failure_not_a_load_error(self):
+        visible = {"passed": 3, "total": 3, "all_passed": True, "error": None, "failures": []}
+        own = {"passed": 0, "total": None, "all_passed": False, "error": "timed out after 10s", "failures": []}
+        merged = reflexion_graph.merge_reports(visible, own, 4)
+        self.assertIsNone(merged["error"])
+        self.assertFalse(merged["all_passed"])
+        self.assertEqual((merged["self_passed"], merged["self_total"]), (0, 4))
+        self.assertIn("timed out after 10s", reflexion_graph.describe_results(merged))
+        self.assertNotIn("could not be loaded", reflexion_graph.describe_results(merged))
 
 
 class MemoryTest(unittest.TestCase):

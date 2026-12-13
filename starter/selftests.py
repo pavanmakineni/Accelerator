@@ -5,6 +5,9 @@
     kept, dropped = trusted(spec, cases, visible_cases)    # LLM call 2: independent recompute; keep agreements
     report = run_cases("RS-01", code_string, kept)         # same report shape as harness.runner.run_tests
 
+`ask` (optional) replaces starter.oneshot.ask_llm for the LLM calls: the graph passes its own, so offline tests
+patch one place.
+
 Why not run_tests? It only reads test files from fixed places (tasks/, eval/), and harness/ must not change.
 So this writes the cases to a temporary cases.py and runs the unchanged harness/_child.py exactly like run_tests:
 separate process, `python -I`, a time limit, the same strict same() comparison.
@@ -121,7 +124,7 @@ def format_cases(cases) -> str:
     return "\n".join(f"    {{'name': {c['name']!r}, 'args': {c['args']!r}, 'expect': {c['expect']!r}}}," for c in cases)
 
 
-def write_tests(spec: str, visible_cases: list, n: int = N_SELF_TESTS) -> list:
+def write_tests(spec: str, visible_cases: list, n: int = N_SELF_TESTS, ask=None) -> list:
     """LLM call 1: propose about `n` new edge-case tests. Returns well-formed cases named self_1, self_2, ...
 
     Each case also keeps the `rule` it targets (run_cases ignores extra keys). Cases that are malformed, unsafe
@@ -137,7 +140,7 @@ def write_tests(spec: str, visible_cases: list, n: int = N_SELF_TESTS) -> list:
               "and number of decimal places, or \"RAISES:ExceptionName\".\n"
               "- Add a `rule` key naming the rule tested, for example \"Rule 4\".\n"
               "Work out each expected value carefully from the rules. Reply with one python code block: CASES = [...]")
-    proposed = parse_list(ask_llm(prompt), "CASES") or []
+    proposed = parse_list((ask or ask_llm)(prompt), "CASES") or []
     seen = {c["args"].replace(" ", "") for c in visible_cases}
     cases = []
     for c in proposed:
@@ -152,7 +155,7 @@ def write_tests(spec: str, visible_cases: list, n: int = N_SELF_TESTS) -> list:
     return cases[:n]
 
 
-def recompute_expected(spec: str, func: str, args_list: list) -> list:
+def recompute_expected(spec: str, func: str, args_list: list, ask=None) -> list:
     """LLM call 2: an independent answer for each argument list, from the spec alone.
 
     It never sees the proposed expected values, so a test writer's mistake is not simply copied. Returns one
@@ -165,7 +168,7 @@ def recompute_expected(spec: str, func: str, args_list: list) -> list:
               f"with exactly {len(args_list)} strings in the same order. Each string is the return value as a "
               "Python literal with the exact type and decimal places (for example \"Decimal('12.34')\", \"True\", "
               "\"date(2026, 1, 5)\") or \"RAISES:ExceptionName\".")
-    answers = parse_list(ask_llm(prompt), "ANSWERS") or []
+    answers = parse_list((ask or ask_llm)(prompt), "ANSWERS") or []
     answers = [a if isinstance(a, str) else None for a in answers]
     return answers if len(answers) == len(args_list) else [None] * len(args_list)
 
@@ -198,7 +201,7 @@ def agree(a, b) -> bool:
         return False
 
 
-def trusted(spec: str, func: str, cases: list, visible_cases: list) -> tuple:
+def trusted(spec: str, func: str, cases: list, visible_cases: list, ask=None) -> tuple:
     """Keep the self-tests whose expected value an independent recompute agrees with.
 
     The visible tests go into the same recompute call as a calibration check: if the recompute gets one of them
@@ -206,7 +209,7 @@ def trusted(spec: str, func: str, cases: list, visible_cases: list) -> tuple:
     case carries a `reason`."""
     if not cases:
         return [], []
-    answers = recompute_expected(spec, func, [c["args"] for c in visible_cases] + [c["args"] for c in cases])
+    answers = recompute_expected(spec, func, [c["args"] for c in visible_cases] + [c["args"] for c in cases], ask)
     calibration, answers = answers[:len(visible_cases)], answers[len(visible_cases):]
     if not all(agree(v["expect"], a) for v, a in zip(visible_cases, calibration)):
         return [], [dict(c, reason="recompute got a visible test wrong") for c in cases]
