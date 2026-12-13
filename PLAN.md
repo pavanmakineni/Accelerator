@@ -45,7 +45,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
     new `tests/test_usage.py` (stub `client.chat.completions.create`).
   - Verify: unit test sees calls/tokens increment; real `python starter/oneshot.py RS-01` reports usage.
 
-- [ ] **Task 5: Stop rule + call budget**
+- [x] **Task 5: Stop rule + call budget**
+  - Done (13 Dec): `should_continue` stops on all-pass / `MAX_ATTEMPTS`=4 / `MAX_CALLS_PER_TASK`=12 (new `llm_calls` state key, env-overridable), `recursion_limit` backstop in `solve()`; 7 new tests; real RS-10 ran 4 attempts and repeated `pytz` each time (no memory yet).
   - Goal: `should_continue` returns "done" on all-pass, `len(attempts) >= MAX_ATTEMPTS` (4), or per-task calls
     ≥ `MAX_CALLS_PER_TASK`; else "reflect".
   - Files: `starter/reflexion_graph.py`; `tests/test_graph.py`.

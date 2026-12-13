@@ -93,6 +93,7 @@ class PassingCodeTest(unittest.TestCase):
         self.assertTrue(self.final["test_report"]["all_passed"])
         self.assertIn("def foreign_transaction_fee", self.final["code"])
         self.assertEqual(self.final["lessons"], [])
+        self.assertEqual(self.final["llm_calls"], 1)
 
     def test_prompt_contains_the_spec(self):
         self.assertIn("Foreign transaction fee", self.fake.prompts[0])
@@ -102,8 +103,64 @@ class PassingCodeTest(unittest.TestCase):
         json.dumps({"task_id": "RS-01", "lessons": self.final["lessons"], "attempts": self.final["attempts"]})
 
 
+class StopRuleTest(unittest.TestCase):
+    """PLAN.md Task 5: the loop stops on all-pass, on MAX_ATTEMPTS, or when the task's call budget is spent."""
+
+    def test_always_wrong_code_stops_at_max_attempts(self):
+        fake = FakeLLM(WRONG_RS01)
+        final = run_graph("RS-01", fake)
+        n = reflexion_graph.MAX_ATTEMPTS
+        self.assertEqual(len(final["attempts"]), n)
+        self.assertEqual([a["n"] for a in final["attempts"]], list(range(1, n + 1)))
+        self.assertEqual(len(final["lessons"]), n - 1)       # reflect runs between attempts, not after the last
+        self.assertEqual(final["llm_calls"], len(fake.prompts))
+        self.assertFalse(final["test_report"]["all_passed"])
+
+    def test_wrong_then_right_stops_as_soon_as_it_passes(self):
+        final = run_graph("RS-01", FakeLLM(WRONG_RS01, GOOD_RS01))
+        self.assertEqual([a["passed"] for a in final["attempts"]], [1, 3])
+        self.assertTrue(final["test_report"]["all_passed"])
+        self.assertEqual(len(final["lessons"]), 1)
+
+    def test_syntax_error_is_retried_too(self):
+        final = run_graph("RS-01", FakeLLM(BROKEN_RS01, GOOD_RS01))
+        self.assertEqual(len(final["attempts"]), 2)
+        self.assertIsNotNone(final["attempts"][0]["error"])
+
+    def test_call_budget_stops_early(self):
+        with mock.patch.object(reflexion_graph, "MAX_CALLS_PER_TASK", 2):
+            final = run_graph("RS-01", FakeLLM(WRONG_RS01))
+        self.assertEqual(final["llm_calls"], 2)
+        self.assertEqual(len(final["attempts"]), 2)
+
+    def test_router_directly(self):
+        sc = reflexion_graph.should_continue
+        fail, ok = {"all_passed": False}, {"all_passed": True}
+        self.assertEqual(sc({"test_report": ok, "attempts": [{}], "llm_calls": 1}), "done")
+        self.assertEqual(sc({"test_report": fail, "attempts": [{}], "llm_calls": 1}), "reflect")
+        self.assertEqual(sc({"test_report": fail, "attempts": [{}] * reflexion_graph.MAX_ATTEMPTS, "llm_calls": 1}),
+                         "done")
+        self.assertEqual(sc({"test_report": fail, "attempts": [{}],
+                             "llm_calls": reflexion_graph.MAX_CALLS_PER_TASK}), "done")
+
+    def test_recursion_limit_leaves_room_for_max_attempts(self):
+        with mock.patch.object(reflexion_graph, "MAX_ATTEMPTS", 10), \
+             mock.patch.object(reflexion_graph, "MAX_CALLS_PER_TASK", 100):
+            final = run_graph("RS-01", FakeLLM(WRONG_RS01))
+        self.assertEqual(len(final["attempts"]), 10)
+
+    def test_recursion_limit_stops_a_runaway_loop(self):
+        # If the router were buggy and never said "done", solve() must still stop (not run ~10,000 steps).
+        from langgraph.errors import GraphRecursionError
+        fake = FakeLLM(WRONG_RS01)
+        with mock.patch.object(reflexion_graph, "should_continue", lambda state: "reflect"), \
+             self.assertRaises(GraphRecursionError):
+            run_graph("RS-01", fake)
+        self.assertLessEqual(len(fake.prompts), reflexion_graph.MAX_ATTEMPTS + 2)
+
+
 class FailingCodeTest(unittest.TestCase):
-    """Attempt counts are not asserted here: Task 5 makes failing code retry."""
+    """The first attempt's report for wrong or broken code (later attempts are covered by StopRuleTest)."""
 
     def test_wrong_answer_is_reported_as_failures(self):
         first = run_graph("RS-01", FakeLLM(WRONG_RS01))["attempts"][0]
