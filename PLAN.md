@@ -107,7 +107,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `starter/reflexion_graph.py` (state key `self_tests`); tests.
   - Verify: Task 5–10 tests still pass with `SELFTEST=0`; fake run with `SELFTEST=1` shows self-test failures.
 
-- [ ] **Task 14: Distrust wrong self-tests**
+- [x] **Task 14: Distrust wrong self-tests**
+  - Done (13 Dec): when self-tests fail, the same reflect call ends with `DISTRUST: names|none` (visible = truth; only if a specific rule contradicts the test); `split_distrust` + only currently failing self-tests (never the crash entry) → `distrusted` (append), skipped by `evaluate`; `after_reflect` ends the loop if only distrusted failures remain (`stop_reason` "passed"); trace has `distrusted`; 7 new tests; real SELFTEST=1 on RS-13/16/18 distrusted nothing (RS-16's failing `self_3` checked correct by hand).
   - Goal: `reflect` treats visible failures as truth; for failing self-tests it decides whether the test contradicts
     the spec and appends those names to `distrusted`, which `evaluate` then skips.
   - Files: `starter/reflexion_graph.py`; tests.

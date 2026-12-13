@@ -246,7 +246,8 @@ class ReflectTest(unittest.TestCase):
         fake = FakeLLM(lesson="Use zoneinfo, not pytz.")
         with mock.patch.object(reflexion_graph, "ask_llm", fake):
             update = reflexion_graph.reflect(state)
-        self.assertEqual(update, {"lessons": ["Use zoneinfo, not pytz."], "llm_calls": 1})
+        self.assertEqual(update, {"lessons": ["Use zoneinfo, not pytz."], "llm_calls": 1, "distrusted": []})
+        self.assertNotIn("DISTRUST", fake.reflect_prompts[0])            # no self-test failures: prompt unchanged
         self.assertIn("No module named 'pytz'", fake.reflect_prompts[0])
 
     def test_long_errors_are_trimmed_to_the_end(self):
@@ -287,7 +288,7 @@ class TraceTest(unittest.TestCase):
     """PLAN.md Task 8: the trace pairs each attempt with its lesson and records the task's calls and tokens."""
 
     TRACE_KEYS = {"task_id", "model", "max_attempts", "solved_visible", "stop_reason", "best_attempt", "usage",
-                  "lessons", "attempts", "selftest", "self_tests", "self_tests_dropped"}
+                  "lessons", "attempts", "selftest", "self_tests", "self_tests_dropped", "distrusted"}
 
     def setUp(self):
         saved = dict(reflexion_graph.USAGE)
@@ -494,6 +495,87 @@ class SelfTestGraphTest(unittest.TestCase):
         self.assertEqual((merged["self_passed"], merged["self_total"]), (0, 4))
         self.assertIn("timed out after 10s", reflexion_graph.describe_results(merged))
         self.assertNotIn("could not be loaded", reflexion_graph.describe_results(merged))
+
+
+# self_2 is WRONG (a lowercase "us" merchant pays no fee, Rule 3), but the fake recompute agrees, so it is trusted.
+SELF_CASES_ONE_WRONG = """```python
+CASES = [
+    {'name': 'a', 'args': 'Decimal("100.00"), "voyager", True, "FR"', 'expect': 'Decimal("4.00")', 'rule': 'Rule 6'},
+    {'name': 'b', 'args': 'Decimal("50.00"), "classic", False, "us"', 'expect': 'Decimal("1.50")', 'rule': 'Rule 3'},
+]
+```"""
+AGREE_WITH_WRONG = VISIBLE_ANSWERS + ["Decimal('4.00')", "Decimal('1.50')"]
+
+
+def wrong_test_llm(*replies, lesson):
+    return FakeLLM(*replies, self_cases=SELF_CASES_ONE_WRONG, answers=AGREE_WITH_WRONG, lesson=lesson)
+
+
+class DistrustTest(unittest.TestCase):
+    """PLAN.md Task 14: reflect can flag a failing self-test as contradicting the spec; evaluate then skips it."""
+
+    def run_on(self, fake):
+        with mock.patch.multiple(reflexion_graph, SELFTEST=True, MAX_ATTEMPTS=4, MAX_CALLS_PER_TASK=12):
+            return run_graph("RS-01", fake)
+
+    def test_flagged_test_is_skipped_by_the_next_evaluate(self):
+        fake = wrong_test_llm(VOYAGER_BUG_RS01, GOOD_RS01,
+                              lesson="Rule 6: Voyager pays the ATM fee. self_2 contradicts Rule 3.\nDISTRUST: self_2")
+        final = self.run_on(fake)
+        first, second = final["attempts"]
+        self.assertEqual(sorted(f["name"] for f in first["failures"]), ["self_1", "self_2"])
+        self.assertEqual(final["distrusted"], ["self_2"])
+        self.assertEqual((second["self_passed"], second["self_total"]), (1, 1))   # self_2 no longer run
+        self.assertTrue(final["test_report"]["all_passed"])
+        self.assertEqual(final["lessons"], ["Rule 6: Voyager pays the ATM fee. self_2 contradicts Rule 3."])
+        self.assertIn("DISTRUST: <names of wrong self-tests", fake.reflect_prompts[0])
+        self.assertIn("[visible] tests are always right", fake.reflect_prompts[0])
+
+    def test_stops_when_only_distrusted_failures_remain(self):
+        fake = wrong_test_llm(GOOD_RS01, lesson="The code is right; self_2 contradicts Rule 3.\nDISTRUST: self_2")
+        final = self.run_on(fake)
+        self.assertEqual(len(final["attempts"]), 1)                          # no wasted retry
+        self.assertEqual(len(fake.prompts), 1)
+        self.assertEqual(final["llm_calls"], 2 + 1 + 1)                       # self-tests, generate, reflect
+        trace = reflexion_graph.build_trace("RS-01", final)
+        self.assertEqual((trace["stop_reason"], trace["solved_visible"], trace["distrusted"]),
+                         ("passed", True, ["self_2"]))
+
+    def test_only_currently_failing_self_tests_can_be_distrusted(self):
+        fake = wrong_test_llm(GOOD_RS01, lesson="Hmm.\nDISTRUST: visible_1, self_1, self_7")   # all three invalid
+        final = self.run_on(fake)
+        self.assertEqual(final["distrusted"], [])
+        self.assertEqual(len(final["attempts"]), 4)                          # still stuck on self_2
+
+    def test_without_a_distrust_line_nothing_is_distrusted(self):
+        final = self.run_on(wrong_test_llm(GOOD_RS01, lesson="Just a lesson."))
+        self.assertEqual(final["distrusted"], [])
+        self.assertEqual(final["lessons"][0], "Just a lesson.")
+
+    def test_a_self_test_crash_cannot_be_distrusted(self):
+        report = {"passed": 3, "total": 3, "error": None, "self_passed": 0, "self_total": 2, "failures": [
+            {"name": "self-tests", "call": "(all self-tests)", "message": "timed out after 10s", "source": "self"}]}
+        state = {"spec": "SPEC", "code": "CODE", "test_report": report}
+        with mock.patch.object(reflexion_graph, "ask_llm", FakeLLM(lesson="It hangs.\nDISTRUST: self-tests")):
+            update = reflexion_graph.reflect(state)
+        self.assertEqual(update["distrusted"], [])
+
+    def test_split_distrust(self):
+        split = reflexion_graph.split_distrust
+        self.assertEqual(split("A lesson.\nDISTRUST: none"), ("A lesson.", []))
+        self.assertEqual(split("A lesson.\ndistrust: `self_2`; self_4 "), ("A lesson.", ["self_2", "self_4"]))
+        self.assertEqual(split("No line here."), ("No line here.", []))
+        self.assertEqual(split("DISTRUST: self_1"), ("", ["self_1"]))         # empty lesson -> fallback in reflect
+
+    def test_nothing_left_to_fix_needs_all_visible_tests_passing(self):
+        check = reflexion_graph.nothing_left_to_fix
+        ok = {"passed": 3, "total": 3, "error": None, "failures": [{"name": "self_2", "source": "self"}]}
+        self.assertTrue(check({"test_report": ok, "distrusted": ["self_2"]}))
+        self.assertFalse(check({"test_report": ok, "distrusted": []}))
+        self.assertFalse(check({"test_report": dict(ok, passed=2), "distrusted": ["self_2"]}))
+        self.assertFalse(check({"test_report": dict(ok, error="SyntaxError"), "distrusted": ["self_2"]}))
+        crash = dict(ok, failures=[{"name": "self-tests", "source": "self"}])  # a self-test crash is never excused
+        self.assertFalse(check({"test_report": crash, "distrusted": ["self-tests"]}))
 
 
 class MemoryTest(unittest.TestCase):

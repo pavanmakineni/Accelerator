@@ -29,6 +29,7 @@ CALLS_PER_RETRY = 2   # reflect + generate: a retry starts only if it fits in th
 
 # Fixed first line of every reflect prompt (tests use it to tell reflect calls from generate calls).
 REFLECT_HEADER = "You are reviewing a failed attempt at implementing a bank business rule in Python."
+SELF_CRASH = "self-tests"   # failure name used when the self-test run itself crashes or hangs (never distrusted)
 MAX_ERROR_CHARS = 1500   # a traceback's useful part is at the end; keep prompts short
 
 
@@ -43,6 +44,7 @@ class State(TypedDict):
     best: dict                                        # best attempt so far {n, code, passed, total} (replaced)
     self_tests: list                                  # trusted self-written tests, set once by write_tests
     self_tests_dropped: list                          # proposed self-tests the trust filter rejected (for the trace)
+    distrusted: Annotated[list, operator.add]         # self-test names reflect judged wrong; evaluate skips them
 
 
 def visible_cases(task_id: str) -> list:
@@ -90,9 +92,11 @@ def evaluate(state: State) -> dict:
     report = run_tests(state["task_id"], state["code"], suite="visible")
     attempt = {"n": len(state["attempts"]) + 1, "code": state["code"], "passed": report["passed"],
                "total": report["total"], "failures": report["failures"], "error": report["error"]}
-    if state.get("self_tests") and not report["error"]:   # code that cannot load fails self-tests the same way
-        own = selftests.run_cases(state["task_id"], state["code"], state["self_tests"])
-        report = merge_reports(report, own, len(state["self_tests"]))
+    distrusted = set(state.get("distrusted") or [])
+    active = [c for c in state.get("self_tests") or [] if c["name"] not in distrusted]
+    if active and not report["error"]:   # code that cannot load fails self-tests the same way
+        own = selftests.run_cases(state["task_id"], state["code"], active)
+        report = merge_reports(report, own, len(active))
         attempt.update(failures=report["failures"], self_passed=report["self_passed"], self_total=report["self_total"])
     update = {"test_report": report, "attempts": [attempt]}
     if rank(attempt) >= rank(state.get("best")):   # ties go to the later attempt: it has seen more lessons
@@ -109,7 +113,7 @@ def merge_reports(visible: dict, own: dict, n_self: int) -> dict:
     failures = ([dict(f, source="visible") for f in visible["failures"]] +
                 [dict(f, source="self") for f in own["failures"]])
     if own["error"]:
-        failures.append({"name": "self-tests", "call": "(all self-tests)", "source": "self",
+        failures.append({"name": SELF_CRASH, "call": "(all self-tests)", "source": "self",
                          "message": own["error"].strip()[-MAX_ERROR_CHARS:]})
     return dict(visible, all_passed=visible["all_passed"] and own["all_passed"], failures=failures,
                 self_passed=own["passed"], self_total=own["total"] if own["total"] is not None else n_self)
@@ -153,10 +157,48 @@ def reflect(state: State) -> dict:
               "and say concretely what to do differently.\n"
               "Constraints the fix must respect: Python 3.9 standard library only (installing packages is not an "
               "option), and the exact function name and signature from the specification.")
-    lesson = (ask_llm(prompt) or "").strip()
+    failing_self = [f["name"] for f in report.get("failures", [])
+                    if f.get("source") == "self" and f["name"] != SELF_CRASH]   # a crash or hang is the code's fault
+    if failing_self:   # only then: with no self-test failures the prompt is exactly as before
+        prompt += ("\n\nSome failures above are [self-test] failures. Self-tests were written by the agent and can "
+                   "occasionally be wrong; [visible] tests are always right. For each failing self-test, check its "
+                   "expected value against the numbered rules. A self-test is wrong ONLY if a specific rule clearly "
+                   "gives a different result than its expected value; if the code is what disagrees with the rules, "
+                   "the test is right and the code must change. Do not ask the next attempt to satisfy a test you "
+                   "judge wrong.\nAfter the lesson, end with one line:\nDISTRUST: <names of wrong self-tests, "
+                   "comma-separated> or DISTRUST: none")
+    lesson, names = split_distrust(ask_llm(prompt) or "")
     if not lesson:   # never store an empty lesson: fall back to the raw test results
         lesson = "The previous attempt failed. " + describe_results(report)[:300]
-    return {"lessons": [lesson], "llm_calls": 1}
+    # Only a currently failing self-test can be distrusted: never a visible test, a passing one, or a made-up name.
+    names = [n for n in dict.fromkeys(names) if n in failing_self]
+    return {"lessons": [lesson], "llm_calls": 1, "distrusted": names}
+
+
+def split_distrust(reply: str) -> tuple:
+    """Separate the lesson from its final `DISTRUST: a, b` line. Returns (lesson, [names])."""
+    lines = reply.strip().splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        head, _, rest = lines[i].strip().partition(":")
+        if head.strip().upper() == "DISTRUST":
+            names = [n.strip(" `'\"") for n in rest.replace(";", ",").split(",")]
+            names = [n for n in names if n and n.lower() != "none"]
+            return "\n".join(lines[:i] + lines[i + 1:]).strip(), names
+    return reply.strip(), []
+
+
+def nothing_left_to_fix(state: dict) -> bool:
+    """True if the code loads, passes every visible test, and every failure left is a distrusted self-test."""
+    report, distrusted = state["test_report"], set(state.get("distrusted") or [])
+    if report.get("error") or not report.get("total") or report.get("passed") != report.get("total"):
+        return False
+    return all(f.get("source") == "self" and f["name"] != SELF_CRASH and f["name"] in distrusted
+               for f in report.get("failures", []))
+
+
+def after_reflect(state: State) -> str:
+    """Router after reflect: if distrusting removed every remaining failure, the current code already passes."""
+    return "done" if nothing_left_to_fix(state) else "generate"
 
 
 def should_continue(state: State) -> str:
@@ -180,14 +222,14 @@ def build_graph():
     g.add_edge("write_tests", "generate")
     g.add_edge("generate", "evaluate")
     g.add_conditional_edges("evaluate", should_continue, {"reflect": "reflect", "done": END})
-    g.add_edge("reflect", "generate")
+    g.add_conditional_edges("reflect", after_reflect, {"generate": "generate", "done": END})
     return g.compile()
 
 
 def solve(task_id: str) -> dict:
     spec = open(os.path.join(ROOT, "tasks", TASKS[task_id]["folder"], "spec.md")).read()
     start = {"task_id": task_id, "spec": spec, "code": "", "test_report": {}, "lessons": [], "attempts": [], "llm_calls": 0,
-             "best": None, "self_tests": [], "self_tests_dropped": []}
+             "best": None, "self_tests": [], "self_tests_dropped": [], "distrusted": []}
     # Backstop: write_tests is 1 step, then each attempt is up to 3 (generate, evaluate, reflect). LangGraph's own default limit is
     # ~10,000 steps, so if should_continue ever had a bug the loop would run (and bill) for a very long time.
     # This raises GraphRecursionError just past the planned maximum instead.
@@ -201,8 +243,8 @@ def solve(task_id: str) -> dict:
 
 
 def stop_reason(final: dict) -> str:
-    """Why the loop ended, mirroring should_continue: passed, max_attempts or call_budget."""
-    if final["test_report"].get("all_passed"):
+    """Why the loop ended, mirroring should_continue and after_reflect: passed, max_attempts or call_budget."""
+    if final["test_report"].get("all_passed") or nothing_left_to_fix(final):
         return "passed"
     if len(final["attempts"]) >= MAX_ATTEMPTS:
         return "max_attempts"
@@ -224,6 +266,7 @@ def build_trace(task_id: str, final: dict) -> dict:
             "solved_visible": solved_visible(final), "stop_reason": stop_reason(final),
             "selftest": final.get("selftest", SELFTEST),
             "self_tests": final.get("self_tests", []), "self_tests_dropped": final.get("self_tests_dropped", []),
+            "distrusted": final.get("distrusted", []),
             "best_attempt": final["best"]["n"], "usage": final["usage"], "lessons": lessons, "attempts": attempts}
 
 
