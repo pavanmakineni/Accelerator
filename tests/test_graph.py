@@ -42,6 +42,17 @@ def foreign_transaction_fee(amount, card_tier, is_atm, merchant_country):
     return Decimal("0.00")
 ```'''
 
+# Ignores the ATM rule (always 3%), so visible_3 fails: passes 2 of 3.
+ALMOST_RS01 = '''```python
+from decimal import Decimal, ROUND_HALF_UP
+
+
+def foreign_transaction_fee(amount, card_tier, is_atm, merchant_country):
+    if amount <= 0 or merchant_country.upper() == "US" or card_tier.lower() == "voyager":
+        return Decimal("0.00")
+    return (amount * Decimal("0.03")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+```'''
+
 BROKEN_RS01 = '''```python
 def foreign_transaction_fee(amount, card_tier, is_atm, merchant_country)
     return 0
@@ -265,7 +276,8 @@ class TokenCountingFakeLLM(FakeLLM):
 class TraceTest(unittest.TestCase):
     """PLAN.md Task 8: the trace pairs each attempt with its lesson and records the task's calls and tokens."""
 
-    TRACE_KEYS = {"task_id", "model", "max_attempts", "solved_visible", "stop_reason", "usage", "lessons", "attempts"}
+    TRACE_KEYS = {"task_id", "model", "max_attempts", "solved_visible", "stop_reason", "best_attempt", "usage",
+                  "lessons", "attempts"}
 
     def setUp(self):
         saved = dict(reflexion_graph.USAGE)
@@ -306,6 +318,53 @@ class TraceTest(unittest.TestCase):
                 trace = reflexion_graph.build_trace("RS-01", final)
                 self.assertEqual(trace["stop_reason"], expected)
                 self.assertEqual(trace["solved_visible"], expected == "passed")
+
+
+class BestSoFarTest(unittest.TestCase):
+    """PLAN.md Task 10: the output is the best attempt on the visible tests, never a worse later one."""
+
+    def best_of(self, *replies):
+        final = run_graph("RS-01", FakeLLM(*replies))
+        return final, final["best"]
+
+    def test_worse_retry_does_not_replace_better_code(self):
+        final, best = self.best_of(ALMOST_RS01, WRONG_RS01)             # 2/3, then 1/3 (x3)
+        self.assertEqual([a["passed"] for a in final["attempts"]], [2, 1, 1, 1])
+        self.assertEqual((best["n"], best["passed"], best["total"]), (1, 2, 3))
+        self.assertEqual(best["code"], final["attempts"][0]["code"])     # attempt 1's code is the output
+        self.assertNotEqual(best["code"], final["code"])                 # ...not the last attempt's
+        self.assertEqual(reflexion_graph.build_trace("RS-01", final)["best_attempt"], 1)
+
+    def test_better_retry_replaces_it(self):
+        final, best = self.best_of(ALMOST_RS01, GOOD_RS01)
+        self.assertEqual((best["n"], best["passed"]), (2, 3))
+        self.assertEqual(best["code"], final["code"])
+
+    def test_code_that_cannot_load_never_wins(self):
+        final, best = self.best_of(WRONG_RS01, BROKEN_RS01)             # 1/3, then load errors
+        self.assertEqual(best["n"], 1)
+        final, best = self.best_of(BROKEN_RS01, WRONG_RS01, BROKEN_RS01)  # load error, 1/3, then load errors
+        self.assertEqual(best["n"], 2)
+
+    def test_ties_go_to_the_latest_attempt(self):
+        final, best = self.best_of(WRONG_RS01)                          # 1/3 every time
+        self.assertEqual(best["n"], reflexion_graph.MAX_ATTEMPTS)
+
+    def test_pass_on_first_attempt(self):
+        final, best = self.best_of(GOOD_RS01)
+        self.assertEqual(best, {"n": 1, "code": final["code"], "passed": 3, "total": 3})
+
+    def test_retry_prompt_still_shows_the_latest_code(self):
+        fake = FakeLLM(ALMOST_RS01, WRONG_RS01, GOOD_RS01)
+        run_graph("RS-01", fake)
+        self.assertIn('return Decimal("0.00")', fake.prompts[2])          # attempt 2's code, which lesson 2 is about
+
+    def test_rank_order(self):
+        rank = reflexion_graph.rank
+        no_load = {"passed": 0, "error": "SyntaxError"}
+        self.assertLess(rank(None), rank(no_load))
+        self.assertLess(rank(no_load), rank({"passed": 0, "error": None}))
+        self.assertLess(rank({"passed": 0, "error": None}), rank({"passed": 1, "error": None}))
 
 
 class MemoryTest(unittest.TestCase):

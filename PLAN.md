@@ -78,7 +78,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Files: `runs/reflexion_basic_{1,2,3}/`.
   - Verify: 3 full runs scored on check; compare with Task 2. Commit.
 
-- [ ] **Task 10: Best-so-far**
+- [x] **Task 10: Best-so-far**
+  - Done (13 Dec): `best` state key set in `evaluate` via `rank()` (loads > can't load, then visible passed; ties → later attempt); `__main__` writes `best["code"]`, trace has `best_attempt`; 7 new tests; replaying the 60 Task 9 traces changes no output (last attempt was never worse), so it is a guard for the self-test variant.
   - Goal: never end on worse code than an earlier attempt.
   - Files: `starter/reflexion_graph.py` (state key `best`, updated in `evaluate`; `__main__` writes `best["code"]`); tests.
   - Verify: fake sequence (2/3, then 1/3) → output is attempt 1's code.

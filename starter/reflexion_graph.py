@@ -35,6 +35,7 @@ class State(TypedDict):
     lessons: Annotated[list, operator.add]            # memory: every reflection so far (appended)
     attempts: Annotated[list, operator.add]           # trace: one dict per attempt (appended)
     llm_calls: Annotated[int, operator.add]           # cost guard: LLM calls made for this task (summed)
+    best: dict                                        # best attempt so far {n, code, passed, total} (replaced)
 
 
 def generate(state: State) -> dict:
@@ -61,7 +62,18 @@ def evaluate(state: State) -> dict:
     report = run_tests(state["task_id"], state["code"], suite="visible")
     attempt = {"n": len(state["attempts"]) + 1, "code": state["code"], "passed": report["passed"],
                "total": report["total"], "failures": report["failures"], "error": report["error"]}
-    return {"test_report": report, "attempts": [attempt]}
+    update = {"test_report": report, "attempts": [attempt]}
+    if rank(attempt) >= rank(state.get("best")):   # ties go to the later attempt: it has seen more lessons
+        update["best"] = {k: attempt[k] for k in ("n", "code", "passed", "total")}
+    return update
+
+
+def rank(attempt) -> tuple:
+    """How good an attempt is on the visible tests: more passed is better; code that cannot load is worst."""
+    if not attempt:
+        return (-1, 0)                                  # no attempt yet: anything beats it
+    loaded = 0 if attempt.get("error") else 1
+    return (loaded, attempt.get("passed") or 0)
 
 
 def describe_results(report: dict) -> str:
@@ -117,7 +129,8 @@ def build_graph():
 
 def solve(task_id: str) -> dict:
     spec = open(os.path.join(ROOT, "tasks", TASKS[task_id]["folder"], "spec.md")).read()
-    start = {"task_id": task_id, "spec": spec, "code": "", "test_report": {}, "lessons": [], "attempts": [], "llm_calls": 0}
+    start = {"task_id": task_id, "spec": spec, "code": "", "test_report": {}, "lessons": [], "attempts": [], "llm_calls": 0,
+             "best": None}
     # Backstop: each attempt is up to 3 graph steps (generate, evaluate, reflect). LangGraph's own default limit is
     # ~10,000 steps, so if should_continue ever had a bug the loop would run (and bill) for a very long time.
     # This raises GraphRecursionError just past the planned maximum instead.
@@ -145,7 +158,7 @@ def build_trace(task_id: str, final: dict) -> dict:
     attempts = [dict(a, lesson=lessons[i] if i < len(lessons) else None) for i, a in enumerate(final["attempts"])]
     return {"task_id": task_id, "model": MODEL, "max_attempts": MAX_ATTEMPTS,
             "solved_visible": bool(final["test_report"].get("all_passed")), "stop_reason": stop_reason(final),
-            "usage": final["usage"], "lessons": lessons, "attempts": attempts}
+            "best_attempt": final["best"]["n"], "usage": final["usage"], "lessons": lessons, "attempts": attempts}
 
 
 if __name__ == "__main__":
@@ -154,10 +167,10 @@ if __name__ == "__main__":
     for tid in ids:
         final = solve(tid)
         trace = build_trace(tid, final)
-        open(os.path.join(out, f"{tid}.py"), "w").write(final["code"])
+        open(os.path.join(out, f"{tid}.py"), "w").write(final["best"]["code"])   # best-so-far, not the last
         json.dump(trace, open(os.path.join(out, "traces", f"{tid}.json"), "w"), indent=2)
-        last, u = final["attempts"][-1], trace["usage"]
-        print(f"{tid}: {len(final['attempts'])} attempt(s), visible {last['passed']}/{last['total']}, "
+        best, u = final["best"], trace["usage"]
+        print(f"{tid}: {len(final['attempts'])} attempt(s), best #{best['n']} visible {best['passed']}/{best['total']}, "
               f"{trace['stop_reason']}, {u['calls']} calls, {u['prompt_tokens']}+{u['completion_tokens']} tokens")
     json.dump(dict(model=MODEL, tasks=list(ids), **USAGE), open(os.path.join(out, "usage.json"), "w"), indent=2)
     print(f"usage: {USAGE['calls']} calls, {USAGE['prompt_tokens']} prompt + {USAGE['completion_tokens']} "
