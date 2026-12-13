@@ -15,3 +15,8 @@ Roadmap - Sandeep.xlsx
 docs/
 .vscode/
 video/
+PLAN.md
+PROBLEM_STATEMENT.md
+# demo video is linked from README, not committed (GitHub limit: 100 MB per file)
+*.mov
+*.mp4

@@ -9,14 +9,12 @@ Full results, lessons and failures: [`submission/REPORT.md`](submission/REPORT.m
 
 **Demo video (5 min):** _link to be added_
 
-Course material: [Problem statement](PROBLEM_STATEMENT.md) · [Learning path](docs/LEARNING_PATH.md)
-
 ## Setup
 
 Python 3.9+ (tested on 3.14.4).
 
 ```bash
-git clone <this repo> && cd p1b-rulesmith
+git clone https://github.com/pavanmakineni/Accelerator.git && cd Accelerator/Projects/p1b-rulesmith
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 echo 'OPENAI_API_KEY=sk-...' > .env        # gitignored; read by starter/oneshot.py
