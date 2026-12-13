@@ -92,7 +92,8 @@ scope = must-haves + self-tests + best-so-far · code stays in `starter/` (`refl
   - Verify: hand-written cases against a hand-written RS-01 fixture → expected pass/fail counts; infinite loop →
     timeout error, not a crash.
 
-- [ ] **Task 12: Write tests + trust filter**
+- [x] **Task 12: Write tests + trust filter**
+  - Done (13 Dec): `write_tests` (1 call: ~6 edge cases as `CASES = [...]`, parsed with `ast.literal_eval`, malformed/unsafe/duplicate dropped) + `trusted(spec, func, cases, visible)` (1 batched `recompute_expected` call that never sees the proposed answers; keeps strict agreements, visible tests as calibration); 13 new tests; real RS-01/RS-09: 8 kept, all correct by hand, 3 dropped (2 of them correct tests).
   - Goal: model proposes ~6 edge-case tests from the spec; keep only those an independent recompute agrees with.
   - Files: `starter/selftests.py` (`write_tests(spec, visible_cases)`, `recompute_expected(spec, args)`,
     `trusted(cases)`); tests.

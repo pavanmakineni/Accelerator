@@ -3,11 +3,14 @@
     python -m unittest tests.test_selftests -v
 """
 import os, sys, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+os.environ.setdefault("OPENAI_API_KEY", "test-not-a-real-key")   # starter.oneshot builds a client at import
 from harness.runner import run_tests
-from starter.selftests import is_safe_expr, run_cases, valid_case
+from starter import selftests
+from starter.selftests import agree, is_safe_expr, parse_list, run_cases, trusted, valid_case, write_tests
 
 # Hand-written RS-01 solution (test fixture, follows every rule in the spec).
 GOOD = '''from decimal import Decimal, ROUND_HALF_UP
@@ -150,6 +153,139 @@ class ValidCaseTest(unittest.TestCase):
         self.assertFalse(valid_case(case("b", args, "RAISES:")))
         self.assertFalse(valid_case(case("c", args, "RAISES:os.system('x')")))
         self.assertFalse(valid_case(case("", args, 'Decimal("0.00")')))              # needs a name
+
+
+SPEC = open(os.path.join(ROOT, "tasks", "RS-01_foreign_transaction_fee", "spec.md")).read()
+VISIBLE = [case("visible_1", 'Decimal("100.00"), "classic", False, "FR"', 'Decimal("3.00")'),
+           case("visible_2", 'Decimal("100.00"), "classic", False, "US"', 'Decimal("0.00")'),
+           case("visible_3", 'Decimal("200.00"), "classic", True, "MX"', 'Decimal("5.00")')]
+VISIBLE_ANSWERS = ["Decimal('3.00')", "Decimal('0.00')", "Decimal('5.00')"]   # other quote style, same values
+
+
+class FakeLLM:
+    """Replaces selftests.ask_llm. Writer prompts get `cases_reply`, recompute prompts get `answers` (a list)."""
+
+    def __init__(self, cases_reply="", answers=()):
+        self.cases_reply, self.answers = cases_reply, list(answers)
+        self.write_prompts, self.recompute_prompts = [], []
+
+    def __call__(self, prompt):
+        if prompt.startswith(selftests.WRITE_HEADER):
+            self.write_prompts.append(prompt)
+            return self.cases_reply
+        self.recompute_prompts.append(prompt)
+        return "Working: ...\n```python\nANSWERS = " + repr(self.answers) + "\n```"
+
+
+def with_fake(fake, fn, *args):
+    with mock.patch.object(selftests, "ask_llm", fake):
+        return fn(*args)
+
+
+WRITER_REPLY = """Here are the tests.
+```python
+CASES = [
+    {'name': 'atm_voyager', 'args': 'Decimal("100.00"), "voyager", True, "FR"', 'expect': 'Decimal("4.00")', 'rule': 'Rule 6'},
+    {'name': 'lower_us', 'args': 'Decimal("50.00"), "classic", False, "us"', 'expect': 'Decimal("0.00")', 'rule': 'Rule 3'},
+    {'name': 'broken', 'args': 'Decimal("1.00", "classic"', 'expect': 'Decimal("0.00")', 'rule': 'Rule 2'},
+    {'name': 'evil', 'args': '__import__("os"), "classic", False, "FR"', 'expect': 'Decimal("0.00")'},
+    {'name': 'dup_visible', 'args': 'Decimal("100.00"),"classic",False,"FR"', 'expect': 'Decimal("3.00")'},
+    {'name': 'half_up', 'args': 'Decimal("0.50"), "classic", False, "FR"', 'expect': 'Decimal("0.02")', 'rule': 'Rule 7'},
+]
+```"""
+
+
+class WriteTestsTest(unittest.TestCase):
+
+    def test_keeps_well_formed_new_cases_and_renames_them(self):
+        fake = FakeLLM(WRITER_REPLY)
+        cases = with_fake(fake, write_tests, SPEC, VISIBLE)
+        self.assertEqual([c["name"] for c in cases], ["self_1", "self_2", "self_3"])
+        self.assertEqual([c["rule"] for c in cases], ["Rule 6", "Rule 3", "Rule 7"])     # broken/evil/dup dropped
+        self.assertEqual(cases[0]["expect"], 'Decimal("4.00")')
+        self.assertEqual(len(fake.write_prompts), 1)                                     # one LLM call
+        prompt = fake.write_prompts[0]
+        self.assertIn("Harborline charges a fee", prompt)                                 # the spec
+        self.assertIn("'name': 'visible_1'", prompt)                                      # visible tests as format
+
+    def test_caps_the_number_of_cases(self):
+        self.assertEqual(len(with_fake(FakeLLM(WRITER_REPLY), write_tests, SPEC, VISIBLE, 2)), 2)
+
+    def test_unusable_replies_give_no_cases(self):
+        for reply in ["no code here", "```python\nCASES = [print('hi')]\n```", "```python\nCASES = {}\n```", None]:
+            self.assertEqual(with_fake(FakeLLM(reply), write_tests, SPEC, VISIBLE), [], reply)
+
+
+SELF = [dict(case("self_1", 'Decimal("100.00"), "voyager", True, "FR"', 'Decimal("4.00")'), rule="Rule 6"),
+        dict(case("self_2", 'Decimal("0.50"), "classic", False, "FR"', 'Decimal("0.01")'), rule="Rule 7"),  # wrong
+        dict(case("self_3", 'Decimal("-1.00"), "classic", False, "FR"', "RAISES:ValueError"), rule="Rule 2")]  # wrong
+
+
+class TrustedTest(unittest.TestCase):
+
+    def run_filter(self, answers):
+        fake = FakeLLM(answers=answers)
+        kept, dropped = with_fake(fake, trusted, SPEC, "foreign_transaction_fee", SELF, VISIBLE)
+        return fake, kept, dropped
+
+    def test_agreeing_kept_disagreeing_dropped(self):
+        fake, kept, dropped = self.run_filter(VISIBLE_ANSWERS + ["Decimal('4.00')", "Decimal('0.02')", "Decimal('0.00')"])
+        self.assertEqual([c["name"] for c in kept], ["self_1"])
+        self.assertEqual([c["name"] for c in dropped], ["self_2", "self_3"])
+        self.assertEqual(dropped[0]["reason"], "recompute says \"Decimal('0.02')\"")
+        self.assertEqual(len(fake.recompute_prompts), 1)                                 # one batched call
+
+    def test_recompute_never_sees_the_proposed_answers(self):
+        fake, _, _ = self.run_filter(VISIBLE_ANSWERS + ["Decimal('4.00')"] * 3)
+        prompt = fake.recompute_prompts[0]
+        self.assertIn('1. foreign_transaction_fee(Decimal("100.00"), "classic", False, "FR")', prompt)  # visible first
+        self.assertIn('4. foreign_transaction_fee(Decimal("100.00"), "voyager", True, "FR")', prompt)
+        for leak in ("4.00", "0.01", "RAISES:ValueError", "expect", "self_1"):
+            self.assertNotIn(leak, prompt)
+
+    def test_calibration_failure_trusts_nothing(self):
+        wrong_visible = ["Decimal('3.00')", "Decimal('0.00')", "Decimal('6.00')"]          # visible_3 is 5.00
+        _, kept, dropped = self.run_filter(wrong_visible + ["Decimal('4.00')", "Decimal('0.01')", "RAISES:ValueError"])
+        self.assertEqual(kept, [])
+        self.assertEqual({d["reason"] for d in dropped}, {"recompute got a visible test wrong"})
+
+    def test_wrong_number_of_answers_trusts_nothing(self):
+        _, kept, dropped = self.run_filter(VISIBLE_ANSWERS + ["Decimal('4.00')"])
+        self.assertEqual((kept, len(dropped)), ([], 3))
+
+    def test_no_cases_needs_no_llm_call(self):
+        fake = FakeLLM()
+        self.assertEqual(with_fake(fake, trusted, SPEC, "foreign_transaction_fee", [], VISIBLE), ([], []))
+        self.assertEqual(fake.recompute_prompts, [])
+
+    def test_trusted_cases_run_in_the_sandbox(self):
+        _, kept, _ = self.run_filter(VISIBLE_ANSWERS + ["Decimal('4.00')", "Decimal('0.02')", "Decimal('0.00')"])
+        self.assertEqual(run_cases("RS-01", GOOD, kept)["all_passed"], True)
+        self.assertEqual(run_cases("RS-01", ALMOST, kept)["passed"], 0)                    # catches the ATM bug
+
+
+class AgreeTest(unittest.TestCase):
+
+    def test_same_value_different_spelling(self):
+        self.assertTrue(agree('Decimal("4.00")', "Decimal('4.00')"))
+        self.assertTrue(agree("date(2026, 1, 5)", "date(2026,1,5)"))
+        self.assertTrue(agree("RAISES:ValueError", " RAISES:ValueError"))
+
+    def test_strict_like_the_harness(self):
+        self.assertFalse(agree('Decimal("4.00")', 'Decimal("4.0")'))        # decimal places matter
+        self.assertFalse(agree('Decimal("4.00")', "4.0"))                    # type matters
+        self.assertFalse(agree("True", "1"))
+        self.assertFalse(agree("RAISES:ValueError", "RAISES:TypeError"))
+        self.assertFalse(agree("RAISES:ValueError", 'Decimal("0.00")'))
+
+    def test_unusable_answers_never_agree(self):
+        for bad in (None, 4, "open('x')", "Decimal(", ""):
+            self.assertFalse(agree('Decimal("4.00")', bad), bad)
+
+    def test_parse_list_reads_values_only(self):
+        self.assertEqual(parse_list("```python\nANSWERS = ['a', 'b']\n```", "ANSWERS"), ["a", "b"])
+        self.assertIsNone(parse_list("```python\nANSWERS = [open('x')]\n```", "ANSWERS"))
+        self.assertIsNone(parse_list("```python\nOTHER = ['a']\n```", "ANSWERS"))
 
 
 if __name__ == "__main__":
